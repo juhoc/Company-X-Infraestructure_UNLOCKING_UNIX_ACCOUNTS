@@ -5,7 +5,7 @@
 
 - name: Normalizar parametros de entrada y calcular metadatos de ejecucion
   ansible.builtin.set_fact:
-    idhelix: "{{ idcrqinc | default('') | string | trim | upper }}"
+    idhelix: "{{ ticket | default('') | string | trim | upper }}"
     modo_normalizado: "{{ 'dry_run' if ansible_check_mode else (modo_ejecucion | default('dry_run') | string | trim | lower) }}"
     alcance_normalizado: "{{ alcance_tarea | default('ambos') | string | trim | lower }}"
     dias_normalizados: "{{ dias_expiracion | default(8) | string | trim }}"

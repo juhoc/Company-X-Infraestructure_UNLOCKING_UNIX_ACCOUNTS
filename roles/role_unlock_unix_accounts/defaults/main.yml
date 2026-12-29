@@ -4,7 +4,7 @@
 # ==============================================================================
 
 # Folio Helix (CRQ, INC o REQ + 12 digitos). Ejemplo: CRQ000000012345
-idcrqinc: ""
+ticket: ""
 validar_folio_helix: true
 
 # Modo de ejecucion:
