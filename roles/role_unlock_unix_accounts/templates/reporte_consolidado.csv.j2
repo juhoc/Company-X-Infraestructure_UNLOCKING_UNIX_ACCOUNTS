@@ -1,0 +1,10 @@
+"folio_helix","ejecucion_id","fecha_hora","servidor","sistema_operativo","modo","estado_host","accion","estado_cuenta","usuario","detalle"
+{% for h in _resumenes_hosts %}
+{% if (h.registros | length) > 0 %}
+{% for r in h.registros %}
+"{{ (idhelix | default('N/A', true)) | replace('"', '""') }}","{{ ejecucion_id | replace('"', '""') }}","{{ r.timestamp | replace('"', '""') }}","{{ h.host | replace('"', '""') }}","{{ r.os | replace('"', '""') }}","{{ h.modo | replace('"', '""') }}","{{ h.estado_host | replace('"', '""') }}","{{ r.accion | replace('"', '""') }}","{{ r.estado | replace('"', '""') }}","{{ r.usuario | replace('"', '""') }}","{{ r.detalle | replace('"', '""') }}"
+{% endfor %}
+{% else %}
+"{{ (idhelix | default('N/A', true)) | replace('"', '""') }}","{{ ejecucion_id | replace('"', '""') }}","{{ ejecucion_fecha | replace('"', '""') }}","{{ h.host | replace('"', '""') }}","{{ h.os | replace('"', '""') }}","{{ h.modo | replace('"', '""') }}","{{ h.estado_host | replace('"', '""') }}","RESUMEN_HOST","{{ h.estado_host | replace('"', '""') }}","-","{{ (h.mensaje | replace('\n', ' ') | replace('\r', ' ')) | replace('"', '""') }}"
+{% endif %}
+{% endfor %}

@@ -1,0 +1,77 @@
+{
+  "name": "Desbloqueo y Retiro de Expiracion de Cuentas UNIX",
+  "description": "Encuesta de parametros para ejecutar Desbloqueo_Cuentas.sh en servidores Linux, Solaris y AIX con reporte consolidado por correo.",
+  "spec": [
+    {
+      "question_name": "Ingrese Folio Helix (CRQ, INC o REQ)",
+      "question_description": "Formato requerido: CRQ, INC o REQ seguido de 12 digitos (Ejemplo: CRQ000000012345).",
+      "required": true,
+      "type": "text",
+      "variable": "idcrqinc",
+      "min": 15,
+      "max": 15,
+      "default": "",
+      "choices": ""
+    },
+    {
+      "question_name": "Modo de ejecucion",
+      "question_description": "Seleccione 'dry_run' para solo auditar sin modificar cuentas, o 'ejecutar' para aplicar cambios.",
+      "required": true,
+      "type": "multiplechoice",
+      "variable": "modo_ejecucion",
+      "default": "dry_run",
+      "choices": "dry_run\nejecutar"
+    },
+    {
+      "question_name": "Alcance de la tarea",
+      "question_description": "ambos = Desbloquear y retirar expiracion | solo_desbloqueo = --skip-unexpire | solo_expiracion = --skip-unlock",
+      "required": true,
+      "type": "multiplechoice",
+      "variable": "alcance_tarea",
+      "default": "ambos",
+      "choices": "ambos\nsolo_desbloqueo\nsolo_expiracion"
+    },
+    {
+      "question_name": "Umbral de dias de expiracion (--days)",
+      "question_description": "Numero minimo de dias para considerar cuentas expiradas o con caducidad de contrasena (por defecto: 8).",
+      "required": true,
+      "type": "integer",
+      "variable": "dias_expiracion",
+      "min": 0,
+      "max": 3650,
+      "default": 8,
+      "choices": ""
+    },
+    {
+      "question_name": "Usuarios especificos (Opcional)",
+      "question_description": "Dejar vacio para evaluar todas las cuentas no-sistema. Si requiere cuentas puntuales, indiquelas separadas por espacio, coma o salto de linea.",
+      "required": false,
+      "type": "textarea",
+      "variable": "usuarios_especificos",
+      "min": 0,
+      "max": 4096,
+      "default": "",
+      "choices": ""
+    },
+    {
+      "question_name": "Destinatarios del reporte por correo",
+      "question_description": "Direcciones de correo separadas por coma (ej. operador@company-x.com, auditoria@company-x.com).",
+      "required": true,
+      "type": "text",
+      "variable": "correo_destinatarios",
+      "min": 5,
+      "max": 1024,
+      "default": "",
+      "choices": ""
+    },
+    {
+      "question_name": "Adjuntar archivo ZIP con logs crudos originales?",
+      "question_description": "Ademas del correo HTML consolidado y el adjunto CSV, incluir un .zip con la evidencia original por servidor.",
+      "required": true,
+      "type": "multiplechoice",
+      "variable": "adjuntar_logs_zip",
+      "default": "si",
+      "choices": "si\nno"
+    }
+  ]
+}

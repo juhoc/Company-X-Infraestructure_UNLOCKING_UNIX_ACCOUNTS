@@ -1,0 +1,14 @@
+---
+# Constantes internas del rol (no modificar desde encuesta)
+unlock_script_filename: "Desbloqueo_Cuentas.sh"
+unlock_modos_validos:
+  - "dry_run"
+  - "ejecutar"
+unlock_alcances_validos:
+  - "ambos"
+  - "solo_desbloqueo"
+  - "solo_expiracion"
+unlock_sistemas_soportados:
+  - "Linux"
+  - "SunOS"
+  - "AIX"

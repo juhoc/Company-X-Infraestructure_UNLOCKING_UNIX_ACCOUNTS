@@ -1,0 +1,112 @@
+---
+# ==============================================================================
+# Parseo estructurado de resultados (modo dry_run y ejecucion real)
+# ==============================================================================
+
+- name: Decodificar logs temporales recolectados
+  ansible.builtin.set_fact:
+    _unlock_log_text: "{{ (_slurp_unlock_log.content | b64decode) if (_slurp_unlock_log is defined and _slurp_unlock_log.content is defined) else '' }}"
+    _exp_log_text: "{{ (_slurp_exp_log.content | b64decode) if (_slurp_exp_log is defined and _slurp_exp_log.content is defined) else '' }}"
+  check_mode: false
+
+- name: Extraer registros estructurados de cuentas (dry_run o ejecucion real)
+  ansible.builtin.set_fact:
+    _registros_host: >-
+      {%- set ns = namespace(items=[], section='') -%}
+      {%- if _modo == 'dry_run' -%}
+        {%- for line in (_script_exec.stdout_lines | default([])) -%}
+          {%- if line.startswith('[1/2]') -%}
+            {%- set ns.section = 'DESBLOQUEO' -%}
+          {%- elif line.startswith('[2/2]') -%}
+            {%- set ns.section = 'EXPIRACION' -%}
+          {%- elif line.startswith('===') -%}
+            {%- set ns.section = '' -%}
+          {%- elif ns.section != '' and (line | trim).startswith('- ') -%}
+            {%- set clean = (line | trim)[2:] -%}
+            {%- set parts = clean.split(' | ', 1) -%}
+            {%- set _ = ns.items.append({
+              'timestamp': _exec_fecha,
+              'host': inventory_hostname,
+              'os': ansible_system | default('Desconocido'),
+              'accion': ns.section,
+              'estado': 'DETECTADA_DRY_RUN',
+              'usuario': (parts[0] | trim),
+              'detalle': (parts[1] | trim) if (parts | length > 1) else ''
+            }) -%}
+          {%- endif -%}
+        {%- endfor -%}
+      {%- else -%}
+        {%- for line in _unlock_log_text.splitlines() -%}
+          {%- set m = line | regex_findall('^\[([^\]]+)\]\s+\[([^\]]+)\]\s+host=(\S+)\s+os=(\S+)\s+user=(\S+)\s+detail="(.*)"$') -%}
+          {%- if m | length > 0 -%}
+            {%- set _ = ns.items.append({
+              'timestamp': m[0][0],
+              'host': inventory_hostname,
+              'os': m[0][3],
+              'accion': 'DESBLOQUEO',
+              'estado': m[0][1],
+              'usuario': m[0][4],
+              'detalle': m[0][5]
+            }) -%}
+          {%- endif -%}
+        {%- endfor -%}
+        {%- for line in _exp_log_text.splitlines() -%}
+          {%- set m = line | regex_findall('^\[([^\]]+)\]\s+\[([^\]]+)\]\s+host=(\S+)\s+os=(\S+)\s+user=(\S+)\s+detail="(.*)"$') -%}
+          {%- if m | length > 0 -%}
+            {%- set _ = ns.items.append({
+              'timestamp': m[0][0],
+              'host': inventory_hostname,
+              'os': m[0][3],
+              'accion': 'EXPIRACION',
+              'estado': m[0][1],
+              'usuario': m[0][4],
+              'detalle': m[0][5]
+            }) -%}
+          {%- endif -%}
+        {%- endfor -%}
+      {%- endif -%}
+      {{ ns.items }}
+  check_mode: false
+
+- name: Construir resumen consolidado del host
+  ansible.builtin.set_fact:
+    unlock_host_summary:
+      host: "{{ inventory_hostname }}"
+      hostname_real: "{{ ansible_hostname | default(inventory_hostname) }}"
+      os: "{{ ansible_system | default('Desconocido') }}"
+      distro: "{{ ((ansible_distribution | default(ansible_system | default('Desconocido'))) ~ ' ' ~ (ansible_distribution_version | default(''))) | trim }}"
+      modo: "{{ _modo }}"
+      estado_host: >-
+        {%- if _script_exec.rc != 0 -%}
+          ERROR
+        {%- elif _modo == 'dry_run' -%}
+          DRY_RUN_OK
+        {%- elif (_registros_host | length) == 0 -%}
+          SIN_CAMBIOS
+        {%- else -%}
+          OK
+        {%- endif -%}
+      rc: "{{ _script_exec.rc | int }}"
+      mensaje: >-
+        {%- if _script_exec.rc != 0 -%}
+          {{ (_script_exec.stderr | default('') | trim) or ('El script finalizo con codigo de error ' ~ _script_exec.rc) }}
+        {%- elif (_registros_host | length) == 0 -%}
+          No se detectaron cuentas bloqueadas ni expiradas para procesar.
+        {%- elif _modo == 'dry_run' -%}
+          Auditoria completada en modo simulacion (--dry-run).
+        {%- else -%}
+          Procesamiento completado correctamente.
+        {%- endif -%}
+      cuentas_bloqueadas_detectadas: "{{ _registros_host | selectattr('accion', 'equalto', 'DESBLOQUEO') | list | length }}"
+      cuentas_desbloqueadas_ok: "{{ _registros_host | selectattr('accion', 'equalto', 'DESBLOQUEO') | selectattr('estado', 'equalto', 'OK') | list | length }}"
+      cuentas_desbloqueo_omitidas: "{{ _registros_host | selectattr('accion', 'equalto', 'DESBLOQUEO') | selectattr('estado', 'equalto', 'OMITIDA_SO') | list | length }}"
+      cuentas_desbloqueo_error: "{{ _registros_host | selectattr('accion', 'equalto', 'DESBLOQUEO') | selectattr('estado', 'equalto', 'ERROR') | list | length }}"
+      cuentas_expiradas_detectadas: "{{ _registros_host | selectattr('accion', 'equalto', 'EXPIRACION') | list | length }}"
+      cuentas_expiracion_ok: "{{ _registros_host | selectattr('accion', 'equalto', 'EXPIRACION') | selectattr('estado', 'equalto', 'OK') | list | length }}"
+      cuentas_expiracion_error: "{{ _registros_host | selectattr('accion', 'equalto', 'EXPIRACION') | selectattr('estado', 'equalto', 'ERROR') | list | length }}"
+      registros: "{{ _registros_host }}"
+      raw_stdout: "{{ _script_exec.stdout | default('') }}"
+      raw_stderr: "{{ _script_exec.stderr | default('') }}"
+      raw_unlock_log: "{{ _unlock_log_text }}"
+      raw_exp_log: "{{ _exp_log_text }}"
+  check_mode: false

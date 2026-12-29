@@ -1,0 +1,6 @@
+---
+# Configuracion recomendada para nodos AIX
+shell_remoto: "/bin/sh"
+# En AIX suele instalarse Python en /opt/freeware/bin/python3
+# ansible_python_interpreter: "/opt/freeware/bin/python3"
+# ansible_become_method: "sudo"

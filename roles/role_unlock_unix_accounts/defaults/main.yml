@@ -1,0 +1,69 @@
+---
+# ==============================================================================
+# Variables de Encuesta (AWX / AAP Survey) y valores por defecto
+# ==============================================================================
+
+# Folio Helix (CRQ, INC o REQ + 12 digitos). Ejemplo: CRQ000000012345
+idcrqinc: ""
+validar_folio_helix: true
+
+# Modo de ejecucion:
+#   - dry_run  : Solo auditoria / simulacion (--dry-run), no modifica cuentas
+#   - ejecutar : Aplica desbloqueo y/o retiro de expiracion (--yes)
+modo_ejecucion: "dry_run"
+
+# Alcance de la operacion:
+#   - ambos           : Desbloqueo y retiro de expiracion
+#   - solo_desbloqueo : Solo desbloqueo (--skip-unexpire)
+#   - solo_expiracion : Solo retiro de expiracion (--skip-unlock)
+alcance_tarea: "ambos"
+
+# Umbral en dias para deteccion de expiracion (--days N)
+dias_expiracion: 8
+
+# Usuarios especificos (opcional).
+# Vacio = todas las cuentas no-sistema segun reglas del script del cliente.
+# Si se indican usuarios, separar por espacio, coma o salto de linea.
+usuarios_especificos: ""
+
+# Adjuntar archivo .zip con logs crudos originales del script por servidor (si | no)
+adjuntar_logs_zip: "si"
+
+# ==============================================================================
+# Configuracion de Correo / SMTP Relay (Puerto 25 sin autenticacion)
+# ==============================================================================
+enviar_correo: true
+smtp_host: "smtp.company-x.local"
+smtp_port: 25
+smtp_secure: "never"
+smtp_from: "ansible-unix-unlock@company-x.local"
+smtp_default_to: ""
+correo_destinatarios: ""
+smtp_cc: ""
+smtp_timeout: 30
+
+# ==============================================================================
+# Configuracion de ejecucion en equipos remotos (Linux, Solaris, AIX)
+# ==============================================================================
+# Directorio remoto para copiar el script y generar los logs temporales que
+# luego se recolectan y se eliminan. Cambiar a /var/tmp si /tmp tiene noexec.
+dir_temporal_remoto: "/tmp"
+
+# Log general persistente que permanece en el servidor remoto
+ruta_main_log_remoto: "/var/log/unlock_accounts.log"
+
+# Interprete shell en el equipo remoto (sobrescribible en group_vars para Solaris 10)
+shell_remoto: "/bin/sh"
+
+# Ejecutar con elevacion de privilegios (root requerido para /etc/shadow y remediacion)
+usar_become: true
+
+# Borrar script temporal y logs temporales de /tmp tras la recoleccion
+limpiar_temporales_remotos: true
+
+# ==============================================================================
+# Configuracion de reportes en el controlador / Execution Environment
+# ==============================================================================
+dir_reportes_local: "/tmp"
+conservar_reportes_locales: false
+fallar_job_si_hay_errores: true

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Reporte Consolidado - Desbloqueo y Retiro de Expiraci&oacute;n UNIX</title>
+</head>
+<body style="margin:0; padding:20px; background-color:#f4f6f9; font-family:Arial, Helvetica, sans-serif; color:#222222; font-size:13px;">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:1050px; margin:0 auto; background-color:#ffffff; border:1px solid #d9e1e8; border-radius:6px; overflow:hidden;">
+    <!-- Encabezado -->
+    <tr>
+      <td style="background-color:{{ '#1e3a5f' if not (_hay_errores_globales | bool) else '#8b1e1e' }}; color:#ffffff; padding:18px 24px;">
+        <h2 style="margin:0 0 6px 0; font-size:20px; font-weight:bold;">
+          Reporte Consolidado &mdash; Gesti&oacute;n de Cuentas UNIX (Desbloqueo y Expiraci&oacute;n)
+        </h2>
+        <div style="font-size:12px; color:#e0e8f0;">
+          Modo: <strong>{{ 'SIMULACI&Oacute;N (DRY-RUN)' if modo_normalizado == 'dry_run' else 'EJECUCI&Oacute;N REAL' }}</strong>
+          &nbsp;|&nbsp; Alcance: <strong>{{ alcance_normalizado }}</strong>
+          &nbsp;|&nbsp; Umbral expiraci&oacute;n: <strong>&gt; {{ dias_normalizados }} d&iacute;as</strong>
+          {% if idhelix | default('') | length > 0 %}
+          &nbsp;|&nbsp; Folio Helix: <strong>{{ idhelix }}</strong>
+          {% endif %}
+        </div>
+      </td>
+    </tr>
+
+    <!-- Metadatos -->
+    <tr>
+      <td style="padding:16px 24px 8px 24px;">
+        <table width="100%" cellpadding="6" cellspacing="0" border="0" style="background-color:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; font-size:12px;">
+          <tr>
+            <td><strong>Fecha de ejecuci&oacute;n:</strong> {{ ejecucion_fecha }}</td>
+            <td><strong>Ejecucion ID:</strong> {{ ejecucion_id }}</td>
+            <td><strong>Usuarios objetivo:</strong> {{ usuarios_normalizados_lista | join(', ') if (usuarios_normalizados_lista | length > 0) else 'Todas las cuentas no-sistema' }}</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+
+    <!-- Tarjetas de resumen ejecutivo -->
+    <tr>
+      <td style="padding:12px 24px;">
+        <table width="100%" cellpadding="10" cellspacing="8" border="0">
+          <tr>
+            <td align="center" style="background-color:#eef4fb; border:1px solid #c5daf2; border-radius:4px; width:20%;">
+              <div style="font-size:22px; font-weight:bold; color:#1e3a5f;">{{ _metricas_globales.total_hosts }}</div>
+              <div style="font-size:11px; color:#4a5568; margin-top:4px;">Hosts Objetivo</div>
+            </td>
+            <td align="center" style="background-color:#eaf7ee; border:1px solid #b7e1c4; border-radius:4px; width:20%;">
+              <div style="font-size:22px; font-weight:bold; color:#1b6e35;">{{ _metricas_globales.hosts_ok }}</div>
+              <div style="font-size:11px; color:#4a5568; margin-top:4px;">Hosts OK / Sin Cambios</div>
+            </td>
+            <td align="center" style="background-color:{{ '#fdecec' if (_metricas_globales.hosts_error | int + _metricas_globales.hosts_inaccesibles | int) > 0 else '#f4f6f9' }}; border:1px solid {{ '#f5bcbc' if (_metricas_globales.hosts_error | int + _metricas_globales.hosts_inaccesibles | int) > 0 else '#d9e1e8' }}; border-radius:4px; width:20%;">
+              <div style="font-size:22px; font-weight:bold; color:{{ '#b01e1e' if (_metricas_globales.hosts_error | int + _metricas_globales.hosts_inaccesibles | int) > 0 else '#4a5568' }};">{{ (_metricas_globales.hosts_error | int) + (_metricas_globales.hosts_inaccesibles | int) }}</div>
+              <div style="font-size:11px; color:#4a5568; margin-top:4px;">Error / Inaccesibles</div>
+            </td>
+            <td align="center" style="background-color:#fff8e6; border:1px solid #f0d799; border-radius:4px; width:20%;">
+              <div style="font-size:22px; font-weight:bold; color:#8a5a00;">{{ _metricas_globales.total_bloqueadas_detectadas if modo_normalizado == 'dry_run' else _metricas_globales.total_desbloqueadas_ok }}</div>
+              <div style="font-size:11px; color:#4a5568; margin-top:4px;">{{ 'Bloqueadas Detectadas' if modo_normalizado == 'dry_run' else 'Desbloqueadas OK' }}</div>
+            </td>
+            <td align="center" style="background-color:#f3eefb; border:1px solid #d5c4ee; border-radius:4px; width:20%;">
+              <div style="font-size:22px; font-weight:bold; color:#552d8c;">{{ _metricas_globales.total_expiradas_detectadas if modo_normalizado == 'dry_run' else _metricas_globales.total_expiracion_ok }}</div>
+              <div style="font-size:11px; color:#4a5568; margin-top:4px;">{{ 'Expiradas Detectadas' if modo_normalizado == 'dry_run' else 'Expiraci&oacute;n Retirada OK' }}</div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+
+    <!-- Tabla 1: Resumen por Servidor -->
+    <tr>
+      <td style="padding:8px 24px 16px 24px;">
+        <h3 style="margin:0 0 10px 0; font-size:15px; color:#1e3a5f; border-bottom:2px solid #1e3a5f; padding-bottom:4px;">
+          1. Resumen por Servidor
+        </h3>
+        <table width="100%" cellpadding="7" cellspacing="0" border="1" style="border-collapse:collapse; border-color:#d9e1e8; font-size:12px;">
+          <thead>
+            <tr style="background-color:#edf2f7; color:#1a202c; text-align:left;">
+              <th>Servidor</th>
+              <th>Sistema Operativo</th>
+              <th>Estado</th>
+              <th style="text-align:center;">Bloqueadas</th>
+              <th style="text-align:center;">Desbloq. OK / Err</th>
+              <th style="text-align:center;">Expiradas</th>
+              <th style="text-align:center;">Sin Exp. OK / Err</th>
+              <th>Observaciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for h in _resumenes_hosts %}
+            {% set badge_bg = '#d4edda' if h.estado_host in ['OK', 'SIN_CAMBIOS', 'DRY_RUN_OK'] else '#f8d7da' %}
+            {% set badge_fg = '#155724' if h.estado_host in ['OK', 'SIN_CAMBIOS', 'DRY_RUN_OK'] else '#721c24' %}
+            <tr style="background-color:{{ '#ffffff' if loop.index is odd else '#f9fbfd' }};">
+              <td><strong>{{ h.host | e }}</strong></td>
+              <td>{{ h.os | e }}{% if h.distro and h.distro != h.os and h.distro != 'N/A' %} ({{ h.distro | e }}){% endif %}</td>
+              <td>
+                <span style="display:inline-block; padding:2px 8px; border-radius:3px; background-color:{{ badge_bg }}; color:{{ badge_fg }}; font-weight:bold; font-size:11px;">
+                  {{ h.estado_host | e }}
+                </span>
+              </td>
+              <td align="center">{{ h.cuentas_bloqueadas_detectadas }}</td>
+              <td align="center">{{ h.cuentas_desbloqueadas_ok }} / {{ h.cuentas_desbloqueo_error }}</td>
+              <td align="center">{{ h.cuentas_expiradas_detectadas }}</td>
+              <td align="center">{{ h.cuentas_expiracion_ok }} / {{ h.cuentas_expiracion_error }}</td>
+              <td>{{ h.mensaje | e }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </td>
+    </tr>
+
+    <!-- Tabla 2: Detalle por Cuenta -->
+    <tr>
+      <td style="padding:8px 24px 20px 24px;">
+        <h3 style="margin:0 0 10px 0; font-size:15px; color:#1e3a5f; border-bottom:2px solid #1e3a5f; padding-bottom:4px;">
+          2. Detalle de Cuentas Procesadas / Detectadas
+        </h3>
+        {% set ns_det = namespace(hay_registros=false) %}
+        {% for h in _resumenes_hosts %}
+          {% if (h.registros | length) > 0 %}
+            {% set ns_det.hay_registros = true %}
+          {% endif %}
+        {% endfor %}
+
+        {% if ns_det.hay_registros %}
+        <table width="100%" cellpadding="6" cellspacing="0" border="1" style="border-collapse:collapse; border-color:#d9e1e8; font-size:12px;">
+          <thead>
+            <tr style="background-color:#edf2f7; color:#1a202c; text-align:left;">
+              <th>Fecha/Hora</th>
+              <th>Servidor</th>
+              <th>SO</th>
+              <th>Acci&oacute;n</th>
+              <th>Estado</th>
+              <th>Usuario</th>
+              <th>Detalle</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for h in _resumenes_hosts %}
+              {% for r in h.registros %}
+              {% set st_bg = '#d4edda' if r.estado == 'OK' else ('#fff3cd' if r.estado in ['OMITIDA_SO', 'DETECTADA_DRY_RUN'] else '#f8d7da') %}
+              {% set st_fg = '#155724' if r.estado == 'OK' else ('#856404' if r.estado in ['OMITIDA_SO', 'DETECTADA_DRY_RUN'] else '#721c24') %}
+              <tr>
+                <td style="white-space:nowrap;">{{ r.timestamp | e }}</td>
+                <td>{{ r.host | e }}</td>
+                <td>{{ r.os | e }}</td>
+                <td>{{ r.accion | e }}</td>
+                <td>
+                  <span style="display:inline-block; padding:2px 6px; border-radius:3px; background-color:{{ st_bg }}; color:{{ st_fg }}; font-weight:bold; font-size:11px;">
+                    {{ r.estado | e }}
+                  </span>
+                </td>
+                <td><strong>{{ r.usuario | e }}</strong></td>
+                <td>{{ r.detalle | e }}</td>
+              </tr>
+              {% endfor %}
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p style="margin:8px 0; padding:12px; background-color:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; color:#4a5568;">
+          No se detectaron ni procesaron cuentas bloqueadas o expiradas en los servidores evaluados.
+        </p>
+        {% endif %}
+      </td>
+    </tr>
+
+    <!-- Pie -->
+    <tr>
+      <td style="background-color:#f4f6f9; padding:12px 24px; border-top:1px solid #d9e1e8; font-size:11px; color:#64748b;">
+        Adjuntos incluidos: archivo <strong>CSV</strong> consolidado{% if adjuntar_zip_activo | bool %} y archivo <strong>ZIP</strong> con los logs crudos originales por servidor{% endif %}.
+        Los logs temporales en <code>{{ dir_temporal_remoto }}</code> fueron eliminados tras la recolecci&oacute;n; la bit&aacute;cora persistente permanece en <code>{{ ruta_main_log_remoto }}</code> en cada equipo remoto.
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

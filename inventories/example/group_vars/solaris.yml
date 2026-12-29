@@ -1,0 +1,6 @@
+---
+# Configuracion recomendada para nodos Solaris (SunOS)
+# Ajustar si en Solaris 10 /bin/sh es Bourne shell clasico (usar /usr/xpg4/bin/sh o /usr/bin/bash)
+shell_remoto: "/bin/sh"
+# ansible_python_interpreter: "/usr/bin/python3"
+# ansible_become_method: "sudo"

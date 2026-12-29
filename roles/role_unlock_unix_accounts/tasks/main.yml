@@ -1,0 +1,7 @@
+---
+# ==============================================================================
+# Orquestador por host remoto del rol role_unlock_unix_accounts
+# ==============================================================================
+
+- name: Ejecutar flujo completo de auditoria/desbloqueo y recoleccion en nodo remoto
+  ansible.builtin.include_tasks: gestionar/ejecutar_script.yml

@@ -1,0 +1,173 @@
+---
+# ==============================================================================
+# Copia, ejecucion segura del script del cliente, recoleccion de logs y limpieza
+# ==============================================================================
+
+- name: Inicializar variables de ejecucion por host
+  ansible.builtin.set_fact:
+    _exec_id: "{{ hostvars['localhost']['ejecucion_id'] }}"
+    _exec_fecha: "{{ hostvars['localhost']['ejecucion_fecha'] }}"
+    _modo: "{{ hostvars['localhost']['modo_normalizado'] }}"
+    _alcance: "{{ hostvars['localhost']['alcance_normalizado'] }}"
+    _dias: "{{ hostvars['localhost']['dias_normalizados'] }}"
+    _usuarios: "{{ hostvars['localhost']['usuarios_normalizados_lista'] }}"
+    _host_slug: "{{ inventory_hostname | regex_replace('[^a-zA-Z0-9._-]', '_') }}"
+  check_mode: false
+
+- name: Definir rutas temporales remotas para esta ejecucion
+  ansible.builtin.set_fact:
+    _ruta_script_remoto: "{{ dir_temporal_remoto }}/{{ unlock_script_filename | regex_replace('\\.sh$', '') }}_{{ _exec_id }}.sh"
+    _ruta_unlock_log_remoto: "{{ dir_temporal_remoto }}/cuentas_desbloqueadas_{{ _host_slug }}_{{ _exec_id }}.log"
+    _ruta_exp_log_remoto: "{{ dir_temporal_remoto }}/cuentas_sin_expiracion_{{ _host_slug }}_{{ _exec_id }}.log"
+  check_mode: false
+
+- name: Verificar conectividad y recolectar facts minimos del sistema operativo remoto
+  ansible.builtin.setup:
+    gather_subset:
+      - "!all"
+      - "min"
+  register: _setup_res
+  check_mode: false
+
+- name: Registrar host como INACCESIBLE si fallo la conexion inicial
+  ansible.builtin.set_fact:
+    unlock_host_summary:
+      host: "{{ inventory_hostname }}"
+      hostname_real: "{{ inventory_hostname }}"
+      os: "N/A"
+      distro: "N/A"
+      modo: "{{ _modo }}"
+      estado_host: "INACCESIBLE"
+      rc: -1
+      mensaje: "{{ _setup_res.msg | default('Host inalcanzable por SSH o fallo de conexion.') }}"
+      cuentas_bloqueadas_detectadas: 0
+      cuentas_desbloqueadas_ok: 0
+      cuentas_desbloqueo_omitidas: 0
+      cuentas_desbloqueo_error: 0
+      cuentas_expiradas_detectadas: 0
+      cuentas_expiracion_ok: 0
+      cuentas_expiracion_error: 0
+      registros: []
+      raw_stdout: ""
+      raw_stderr: "{{ _setup_res.msg | default('Host inalcanzable (UNREACHABLE).') }}"
+      raw_unlock_log: ""
+      raw_exp_log: ""
+  when: _setup_res.unreachable | default(false)
+  check_mode: false
+
+- name: Bloque principal de ejecucion remota y limpieza garantizada
+  when: not (_setup_res.unreachable | default(false))
+  block:
+    - name: Verificar que el sistema operativo remoto este soportado (Linux, SunOS, AIX)
+      ansible.builtin.assert:
+        that:
+          - (ansible_system | default('Desconocido')) in unlock_sistemas_soportados
+        fail_msg: "Sistema operativo no soportado por el script: {{ ansible_system | default('Desconocido') }}"
+        success_msg: "Sistema operativo soportado: {{ ansible_system }} ({{ ansible_distribution | default(ansible_system) }} {{ ansible_distribution_version | default('') }})"
+
+    - name: Copiar script validado del cliente (intacto) al equipo remoto
+      ansible.builtin.copy:
+        src: "{{ unlock_script_filename }}"
+        dest: "{{ _ruta_script_remoto }}"
+        mode: "0700"
+      become: "{{ usar_become | bool }}"
+      check_mode: false
+
+    - name: Construir lista segura de argumentos (argv) para el script
+      ansible.builtin.set_fact:
+        _script_argv: >-
+          {{
+            [shell_remoto, _ruta_script_remoto]
+            + (['--dry-run'] if _modo == 'dry_run' else ['--yes'])
+            + (['--skip-unexpire'] if _alcance == 'solo_desbloqueo' else [])
+            + (['--skip-unlock'] if _alcance == 'solo_expiracion' else [])
+            + ['--days', _dias | string]
+            + ['--unlock-log', _ruta_unlock_log_remoto, '--exp-log', _ruta_exp_log_remoto, '--log-file', ruta_main_log_remoto]
+            + ((['--'] + _usuarios) if (_usuarios | length > 0) else [])
+          }}
+      check_mode: false
+
+    - name: Ejecutar script de desbloqueo/auditoria en el equipo remoto
+      ansible.builtin.command:
+        argv: "{{ _script_argv }}"
+      become: "{{ usar_become | bool }}"
+      register: _script_exec
+      failed_when: false
+      changed_when: >-
+        _modo == 'ejecutar'
+        and (_script_exec.rc == 0)
+        and ('No hay cuentas bloqueadas ni expiradas' not in (_script_exec.stdout | default('')))
+      check_mode: false
+
+    - name: Verificar existencia de log temporal de desbloqueos
+      ansible.builtin.stat:
+        path: "{{ _ruta_unlock_log_remoto }}"
+      become: "{{ usar_become | bool }}"
+      register: _stat_unlock_log
+      check_mode: false
+
+    - name: Verificar existencia de log temporal de expiraciones
+      ansible.builtin.stat:
+        path: "{{ _ruta_exp_log_remoto }}"
+      become: "{{ usar_become | bool }}"
+      register: _stat_exp_log
+      check_mode: false
+
+    - name: Recolectar contenido del log temporal de desbloqueos
+      ansible.builtin.slurp:
+        src: "{{ _ruta_unlock_log_remoto }}"
+      become: "{{ usar_become | bool }}"
+      register: _slurp_unlock_log
+      when: _stat_unlock_log.stat.exists | default(false)
+      check_mode: false
+
+    - name: Recolectar contenido del log temporal de expiraciones
+      ansible.builtin.slurp:
+        src: "{{ _ruta_exp_log_remoto }}"
+      become: "{{ usar_become | bool }}"
+      register: _slurp_exp_log
+      when: _stat_exp_log.stat.exists | default(false)
+      check_mode: false
+
+    - name: Parsear salida y logs recolectados en estructura consolidada
+      ansible.builtin.include_tasks: gestionar/parsear_resultados.yml
+
+  rescue:
+    - name: Registrar error de ejecucion del host para el reporte consolidado
+      ansible.builtin.set_fact:
+        unlock_host_summary:
+          host: "{{ inventory_hostname }}"
+          hostname_real: "{{ ansible_hostname | default(inventory_hostname) }}"
+          os: "{{ ansible_system | default('Desconocido') }}"
+          distro: "{{ ((ansible_distribution | default(ansible_system | default('Desconocido'))) ~ ' ' ~ (ansible_distribution_version | default(''))) | trim }}"
+          modo: "{{ _modo }}"
+          estado_host: "ERROR"
+          rc: -1
+          mensaje: "{{ ansible_failed_result.msg | default('Error inesperado durante la ejecucion en el host') }}"
+          cuentas_bloqueadas_detectadas: 0
+          cuentas_desbloqueadas_ok: 0
+          cuentas_desbloqueo_omitidas: 0
+          cuentas_desbloqueo_error: 0
+          cuentas_expiradas_detectadas: 0
+          cuentas_expiracion_ok: 0
+          cuentas_expiracion_error: 0
+          registros: []
+          raw_stdout: "{{ _script_exec.stdout | default('') if _script_exec is defined else '' }}"
+          raw_stderr: "{{ (_script_exec.stderr | default('') if _script_exec is defined else '') ~ '\n' ~ (ansible_failed_result.msg | default('')) }}"
+          raw_unlock_log: ""
+          raw_exp_log: ""
+      check_mode: false
+
+  always:
+    - name: Eliminar script temporal y logs temporales de /tmp (conservando /var/log/unlock_accounts.log)
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      become: "{{ usar_become | bool }}"
+      loop:
+        - "{{ _ruta_script_remoto }}"
+        - "{{ _ruta_unlock_log_remoto }}"
+        - "{{ _ruta_exp_log_remoto }}"
+      when: limpiar_temporales_remotos | bool
+      ignore_errors: true
+      check_mode: false

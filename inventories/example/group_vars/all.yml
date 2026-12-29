@@ -1,0 +1,15 @@
+---
+# Variables globales de ejemplo para el inventario en AWX / AAP
+# Ajustar smtp_host y smtp_from segun el relay SMTP interno del cliente
+
+smtp_host: "smtp.company-x.local"
+smtp_port: 25
+smtp_secure: "never"
+smtp_from: "ansible-unix-unlock@company-x.local"
+smtp_default_to: ""
+smtp_cc: ""
+
+# Si /tmp esta montado con noexec en algunos servidores, ajustar a /var/tmp
+dir_temporal_remoto: "/tmp"
+ruta_main_log_remoto: "/var/log/unlock_accounts.log"
+limpiar_temporales_remotos: true

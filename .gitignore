@@ -1,0 +1,11 @@
+# Archivos temporales y de pruebas locales
+*.retry
+*.pyc
+__pycache__/
+.ansible/
+/tmp/
+*.log
+*.zip
+*.csv
+*.html
+!roles/**/templates/*.j2
