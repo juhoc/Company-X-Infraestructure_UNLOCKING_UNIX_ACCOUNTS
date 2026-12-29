@@ -23,14 +23,7 @@ El proyecto **Unlocking LINUX/LINUX/UNIX Accounts** automatiza en **AWX / Red Ha
 ## **Configuración en AWX / AAP**
 
 1. **Project**: Apuntar al repositorio Git. Al sincronizar, AWX/AAP leerá `collections/requirements.yml` para asegurar `community.general`.
-2. **Inventory / Extra Vars**: Configurar las variables de SMTP en el inventario (o variables de grupo):
-   ```yaml
-   smtp_host: "IP_O_FQDN_DEL_RELAY_SMTP"
-   smtp_port: 25
-   smtp_secure: "never"
-   smtp_from: "ansible-LINUX/UNIX-unlock@company-x.local"
-   ```
-3. **Job Template**:
+2. **Job Template**:
    - **Playbook**: `main_unlock_LINUX/UNIX_accounts.yml`
    - **Credentials**: Credencial SSH/Machine con privilegios `sudo` (o `su` según SO).
    - **Limit**: Habilitar *Prompt on launch* para seleccionar los servidores a intervenir.
