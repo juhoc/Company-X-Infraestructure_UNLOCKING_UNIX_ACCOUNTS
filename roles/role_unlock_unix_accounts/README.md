@@ -1,10 +1,10 @@
 # **README**
 
-## **Desbloqueo y Retiro de Expiración de Cuentas UNIX**
+## **Desbloqueo y Retiro de Expiración de Cuentas LINUX/UNIX**
 
 ## **Introducción**
 
-El proyecto **Unlocking UNIX Accounts** automatiza en **AWX / Red Hat Ansible Automation Platform (AAP)** la ejecución controlada del script validado del cliente (`Desbloqueo_Cuentas.sh`, conservado **100% intacto byte a byte** en `roles/role_unlock_unix_accounts/files/Desbloqueo_Cuentas.sh`) para:
+El proyecto **Unlocking LINUX/UNIX Accounts** automatiza en **AWX / Red Hat Ansible Automation Platform (AAP)** la ejecución controlada del script validado del cliente (`Desbloqueo_Cuentas.sh`, conservado **100% intacto byte a byte** en `roles/role_unlock_unix_accounts/files/Desbloqueo_Cuentas.sh`) para:
 
 | Fase | Descripción |
 | :--- | :--- |
