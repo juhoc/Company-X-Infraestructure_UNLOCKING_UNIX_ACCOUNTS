@@ -1,5 +1,5 @@
 {
-  "name": "Desbloqueo y Retiro de Expiracion de Cuentas UNIX",
+  "name": "Desbloqueo y Retiro de Expiracion de Cuentas LINUX/UNIX",
   "description": "Encuesta de parametros para ejecutar Desbloqueo_Cuentas.sh en servidores Linux, Solaris y AIX con reporte consolidado por correo.",
   "spec": [
     {

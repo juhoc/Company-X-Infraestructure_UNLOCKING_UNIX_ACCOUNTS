@@ -1,6 +1,6 @@
 ---
 # ==============================================================================
-# Playbook Maestro - Desbloqueo y Retiro de Expiracion de Cuentas UNIX
+# Playbook Maestro - Desbloqueo y Retiro de Expiracion de Cuentas LINUX/UNIX
 # Compatible con AWX / Red Hat Ansible Automation Platform (AAP)
 # Sistemas soportados: Linux, Solaris (SunOS) y AIX
 # ==============================================================================
@@ -12,10 +12,10 @@
   tasks:
     - name: Validar parametros de entrada y preparar metadatos de ejecucion
       ansible.builtin.include_role:
-        name: role_unlock_unix_accounts
+        name: role_unlock_LINUX/UNIX_accounts
         tasks_from: validar/validar_parametros.yml
 
-- name: Play 2 - Auditoria, desbloqueo y retiro de expiracion en nodos UNIX
+- name: Play 2 - Auditoria, desbloqueo y retiro de expiracion en nodos LINUX/UNIX
   hosts: all
   gather_facts: false
   ignore_unreachable: true
@@ -29,7 +29,7 @@
 
     - name: Ejecutar rol de desbloqueo y recoleccion de evidencias por host
       ansible.builtin.include_role:
-        name: role_unlock_unix_accounts
+        name: role_unlock_LINUX/UNIX_accounts
         tasks_from: main.yml
 
 - name: Play 3 - Generacion de reporte consolidado y envio por correo
@@ -39,5 +39,5 @@
   tasks:
     - name: Consolidar resultados (HTML, CSV, ZIP) y enviar notificacion SMTP
       ansible.builtin.include_role:
-        name: role_unlock_unix_accounts
+        name: role_unlock_LINUX/UNIX_accounts
         tasks_from: reportar/generar_y_enviar_reporte.yml

@@ -188,7 +188,7 @@
             + ([_ruta_evidencias_zip] if (adjuntar_zip_activo | bool) else [])
           }}
         _asunto_correo: >-
-          [UNIX Accounts][{{ 'DRY-RUN' if modo_normalizado == 'dry_run' else 'EJECUCION' }}][{{ 'CON ERRORES' if (_hay_errores_globales | bool) else 'OK' }}]
+          [LINUX/UNIX Accounts][{{ 'DRY-RUN' if modo_normalizado == 'dry_run' else 'EJECUCION' }}][{{ 'CON ERRORES' if (_hay_errores_globales | bool) else 'OK' }}]
           {{ (idhelix ~ ' - ') if (idhelix | default('') | length > 0) else '' }}Reporte Desbloqueo/Expiracion ({{ _metricas_globales.total_hosts }} hosts)
       check_mode: false
 
@@ -196,7 +196,7 @@
       ansible.builtin.debug:
         msg:
           - "=================================================================="
-          - "RESUMEN CONSOLIDADO - DESBLOQUEO DE CUENTAS UNIX"
+          - "RESUMEN CONSOLIDADO - DESBLOQUEO DE CUENTAS LINUX/UNIX"
           - "=================================================================="
           - "Folio Helix            : {{ idhelix | default('N/A', true) }}"
           - "Ejecucion ID           : {{ ejecucion_id }}"
