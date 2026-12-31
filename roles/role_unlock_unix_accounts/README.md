@@ -1,14 +1,14 @@
 # **README**
 
-## **Desbloqueo y Retiro de Expiración de Cuentas LINUX/LINUX/UNIX**
+## **Desbloqueo y Retiro de Expiración de Cuentas LINUX/UNIX**
 
 ## **Introducción**
 
-El proyecto **Unlocking LINUX/LINUX/UNIX Accounts** automatiza en **AWX / Red Hat Ansible Automation Platform (AAP)** la ejecución controlada del script validado del cliente (`Desbloqueo_Cuentas.sh`, conservado **100% intacto byte a byte** en `roles/role_unlock_LINUX/UNIX_accounts/files/Desbloqueo_Cuentas.sh`) para:
+El proyecto **Unlocking LINUX/UNIX Accounts** automatiza en **AWX / Red Hat Ansible Automation Platform (AAP)** la ejecución controlada del script validado del cliente (`Desbloqueo_Cuentas.sh`, conservado **100% intacto byte a byte** en `roles/role_unlock_LINUX/UNIX_accounts/files/Desbloqueo_Cuentas.sh`) para:
 
 | Fase | Descripción |
 | :--- | :--- |
-| **1. Validación** | Valida formato de folio Helix (`CRQ`/`INC`/`REQ` + 12 dígitos), parámetros de encuesta, sanitización de usuarios (prevención de inyección) y correos destinatarios. |
+| **1. Validación** | Valida formato de folio Helix (`REQ` + 12 dígitos), parámetros de encuesta, sanitización de usuarios (prevención de inyección) y correos destinatarios. |
 | **2. Ejecución remota** | Copia y ejecuta `Desbloqueo_Cuentas.sh` localmente en cada servidor LINUX/UNIX objetivo, recolecta logs temporales y los elimina de `/tmp` dejando únicamente `/var/log/unlock_accounts.log`. |
 | **3. Reporte consolidado** | Genera un único reporte consolidado (cuerpo **HTML** + adjunto **CSV** + adjunto opcional **ZIP** con logs crudos) y lo envía por correo mediante relay SMTP puerto `25` sin autenticación. |
 
@@ -22,9 +22,8 @@ El proyecto **Unlocking LINUX/LINUX/UNIX Accounts** automatiza en **AWX / Red Ha
 
 ## **Configuración en AWX / AAP**
 
-1. **Project**: Apuntar al repositorio Git. Al sincronizar, AWX/AAP leerá `collections/requirements.yml` para asegurar `community.general`.
-2. **Job Template**:
-   - **Playbook**: `main_unlock_LINUX/UNIX_accounts.yml`
+1. **Job Template**:
+   - **Playbook**: `main_unlock_linux_unix_accounts.yml`
    - **Credentials**: Credencial SSH/Machine con privilegios `sudo` (o `su` según SO).
    - **Limit**: Habilitar *Prompt on launch* para seleccionar los servidores a intervenir.
    - **Survey**: Cargar los campos definidos en `awx/survey_spec.json`.
@@ -34,7 +33,7 @@ El proyecto **Unlocking LINUX/LINUX/UNIX Accounts** automatiza en **AWX / Red Ha
 1. Hacer clic en **Launch** sobre la plantilla del Job Template.
 2. En **Limit**, indicar los equipos objetivo (ej. `srv-lin-01.* srv-lin-02.*`).
 3. Completar la encuesta:
-   - **Ingrese Folio Helix**: `CRQ`, `INC` o `REQ` + 12 dígitos (ej. `CRQ000000012345`).
+   - **Ingrese Folio Helix**: `REQ` + 12 dígitos (ej. `REQ000000012345`).
    - **Modo de ejecución**:
      - `dry_run` *(recomendado como primer paso)*: solo audita cuentas bloqueadas/expiradas sin modificar nada (`--dry-run`).
      - `ejecutar`: aplica desbloqueo y/o retiro de expiración (`--yes`).
