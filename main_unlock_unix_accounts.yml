@@ -39,5 +39,5 @@
   tasks:
     - name: Consolidar resultados (HTML, CSV, ZIP) y enviar notificacion SMTP
       ansible.builtin.include_role:
-        name: role_unlock_LINUX/UNIX_accounts
+        name: role_unlock_linux_unix_accounts
         tasks_from: reportar/generar_y_enviar_reporte.yml
