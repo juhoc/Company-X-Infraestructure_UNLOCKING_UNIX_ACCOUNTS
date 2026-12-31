@@ -12,7 +12,7 @@
   tasks:
     - name: Validar parametros de entrada y preparar metadatos de ejecucion
       ansible.builtin.include_role:
-        name: role_unlock_LINUX/UNIX_accounts
+        name: role_unlock_linux_unix_accounts
         tasks_from: validar/validar_parametros.yml
 
 - name: Play 2 - Auditoria, desbloqueo y retiro de expiracion en nodos LINUX/UNIX
@@ -29,7 +29,7 @@
 
     - name: Ejecutar rol de desbloqueo y recoleccion de evidencias por host
       ansible.builtin.include_role:
-        name: role_unlock_LINUX/UNIX_accounts
+        name: role_unlock_linux_unix_accounts
         tasks_from: main.yml
 
 - name: Play 3 - Generacion de reporte consolidado y envio por correo
