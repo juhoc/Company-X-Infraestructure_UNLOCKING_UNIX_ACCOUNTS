@@ -36,7 +36,7 @@ enviar_correo: true
 smtp_host: "192.168.0.245"
 smtp_port: 25
 smtp_secure: "never"
-smtp_from: "ansible-LINUX_UNIX-unlock@company-x.local"
+smtp_from: "itoperationintegration.mx@company-x.ldn"
 smtp_default_to: "itoperationintegration.mx@company-x.ldn"
 correo_destinatarios: "{{ tower_user_email | default(awx_user_email | default('')) | string | trim }}"
 smtp_cc:
