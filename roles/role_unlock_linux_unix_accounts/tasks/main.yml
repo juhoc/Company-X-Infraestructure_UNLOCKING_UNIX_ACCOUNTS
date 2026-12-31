@@ -1,6 +1,6 @@
 ---
 # ==============================================================================
-# Orquestador por host remoto del rol role_unlock_LINUX/UNIX_accounts
+# Orquestador por host remoto del rol role_unlock_LINUX_UNIX_accounts
 # ==============================================================================
 
 - name: Ejecutar flujo completo de auditoria/desbloqueo y recoleccion en nodo remoto

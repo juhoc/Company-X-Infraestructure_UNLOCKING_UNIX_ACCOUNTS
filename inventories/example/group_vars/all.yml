@@ -5,7 +5,7 @@
 smtp_host: "smtp.company-x.local"
 smtp_port: 25
 smtp_secure: "never"
-smtp_from: "ansible-LINUX/UNIX-unlock@company-x.local"
+smtp_from: "ansible-LINUX_UNIX-unlock@company-x.local"
 smtp_default_to: ""
 smtp_cc: ""
 

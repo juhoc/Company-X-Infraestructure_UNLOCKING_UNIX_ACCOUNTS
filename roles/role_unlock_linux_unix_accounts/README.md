@@ -1,15 +1,15 @@
 # **README**
 
-## **Desbloqueo y Retiro de Expiración de Cuentas LINUX/UNIX**
+## **Desbloqueo y Retiro de Expiración de Cuentas LINUX_UNIX**
 
 ## **Introducción**
 
-El proyecto **Unlocking LINUX/UNIX Accounts** automatiza en **AWX / Red Hat Ansible Automation Platform (AAP)** la ejecución controlada del script validado del cliente (`Desbloqueo_Cuentas.sh`, conservado **100% intacto byte a byte** en `roles/role_unlock_LINUX/UNIX_accounts/files/Desbloqueo_Cuentas.sh`) para:
+El proyecto **Unlocking LINUX_UNIX Accounts** automatiza en **AWX / Red Hat Ansible Automation Platform (AAP)** la ejecución controlada del script validado del cliente (`Desbloqueo_Cuentas.sh`, conservado **100% intacto byte a byte** en `roles/role_unlock_LINUX_UNIX_accounts/files/Desbloqueo_Cuentas.sh`) para:
 
 | Fase | Descripción |
 | :--- | :--- |
 | **1. Validación** | Valida formato de folio Helix (`REQ` + 12 dígitos), parámetros de encuesta, sanitización de usuarios (prevención de inyección) y correos destinatarios. |
-| **2. Ejecución remota** | Copia y ejecuta `Desbloqueo_Cuentas.sh` localmente en cada servidor LINUX/UNIX objetivo, recolecta logs temporales y los elimina de `/tmp` dejando únicamente `/var/log/unlock_accounts.log`. |
+| **2. Ejecución remota** | Copia y ejecuta `Desbloqueo_Cuentas.sh` localmente en cada servidor LINUX_UNIX objetivo, recolecta logs temporales y los elimina de `/tmp` dejando únicamente `/var/log/unlock_accounts.log`. |
 | **3. Reporte consolidado** | Genera un único reporte consolidado (cuerpo **HTML** + adjunto **CSV** + adjunto opcional **ZIP** con logs crudos) y lo envía por correo mediante relay SMTP puerto `25` sin autenticación. |
 
 ## **Sistemas operativos soportados**

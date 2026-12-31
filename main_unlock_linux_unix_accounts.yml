@@ -1,6 +1,6 @@
 ---
 # ==============================================================================
-# Playbook Maestro - Desbloqueo y Retiro de Expiracion de Cuentas LINUX/UNIX
+# Playbook Maestro - Desbloqueo y Retiro de Expiracion de Cuentas LINUX_UNIX
 # Compatible con AWX / Red Hat Ansible Automation Platform (AAP)
 # Sistemas soportados: Linux, Solaris (SunOS) y AIX
 # ==============================================================================
@@ -15,7 +15,7 @@
         name: role_unlock_linux_unix_accounts
         tasks_from: validar/validar_parametros.yml
 
-- name: Play 2 - Auditoria, desbloqueo y retiro de expiracion en nodos LINUX/UNIX
+- name: Play 2 - Auditoria, desbloqueo y retiro de expiracion en nodos LINUX_UNIX
   hosts: all
   gather_facts: false
   ignore_unreachable: true
