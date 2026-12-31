@@ -30,17 +30,32 @@ usuarios_especificos: ""
 adjuntar_logs_zip: "si"
 
 # ==============================================================================
-# Configuracion de Correo / SMTP Relay (Puerto 25 sin autenticacion)
+# Configuracion de Correo / SMTP Relay (Puerto 25 sin autenticacion) AWX LAB/DES
 # ==============================================================================
 enviar_correo: true
-smtp_host: "smtp.company-x.local"
+smtp_host: "192.168.0.245"
 smtp_port: 25
 smtp_secure: "never"
 smtp_from: "ansible-LINUX/UNIX-unlock@company-x.local"
-smtp_default_to: ""
-correo_destinatarios: ""
-smtp_cc: ""
+smtp_default_to: "itoperationintegration.mx@company-x.ldn"
+correo_destinatarios: "{{ tower_user_email | default(awx_user_email | default('')) | string | trim }}"
+smtp_cc:
+  - "bfadmonunix.mx@company-x.ldn"
+  - "mssunixweb.mx@company-x.ldn"
 smtp_timeout: 30
+
+# ==============================================================================
+# Configuracion de Correo / SMTP Relay (Puerto 25 sin autenticacion) AAP PROD
+# ==============================================================================
+# enviar_correo: true
+# smtp_host: "smtp.company-x.local"
+# smtp_port: 25
+# smtp_secure: "never"
+# smtp_from: "ansible-LINUX/UNIX-unlock@company-x.local"
+# smtp_default_to: ""
+# correo_destinatarios: ""
+# smtp_cc: ""
+# smtp_timeout: 30
 
 # ==============================================================================
 # Configuracion de ejecucion en equipos remotos (Linux, Solaris, AIX)
