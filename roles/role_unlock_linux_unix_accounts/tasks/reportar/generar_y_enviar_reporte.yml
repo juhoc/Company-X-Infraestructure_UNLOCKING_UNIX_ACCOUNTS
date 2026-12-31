@@ -1,253 +1,244 @@
 ---
 # ==============================================================================
 # Consolidacion multi-host, generacion de HTML/CSV/ZIP y envio por SMTP (p. 25)
+# Se ejecuta una sola vez en localhost/EE (compatible con --limit de AWX/AAP)
 # ==============================================================================
 
-- name: Consolidar resumenes de todos los hosts objetivo (incluyendo inalcanzables)
-  ansible.builtin.set_fact:
-    _resumenes_hosts: >-
-      {%- set ns = namespace(lista=[]) -%}
-      {%- for h in (unlock_play_target_hosts | default([])) -%}
-        {%- if hostvars[h] is defined and hostvars[h].unlock_host_summary is defined -%}
-          {%- set _ = ns.lista.append(hostvars[h].unlock_host_summary) -%}
-        {%- else -%}
-          {%- set _ = ns.lista.append({
-            'host': h,
-            'hostname_real': h,
-            'os': 'N/A',
-            'distro': 'N/A',
-            'modo': modo_normalizado,
-            'estado_host': 'INACCESIBLE',
-            'rc': -1,
-            'mensaje': 'Host inalcanzable por SSH o fallo de conexion antes de ejecutar el rol.',
-            'cuentas_bloqueadas_detectadas': 0,
-            'cuentas_desbloqueadas_ok': 0,
-            'cuentas_desbloqueo_omitidas': 0,
-            'cuentas_desbloqueo_error': 0,
-            'cuentas_expiradas_detectadas': 0,
-            'cuentas_expiracion_ok': 0,
-            'cuentas_expiracion_error': 0,
-            'registros': [],
-            'raw_stdout': '',
-            'raw_stderr': 'Host inalcanzable (UNREACHABLE).',
-            'raw_unlock_log': '',
-            'raw_exp_log': ''
-          }) -%}
-        {%- endif -%}
-      {%- endfor -%}
-      {{ ns.lista }}
+- name: Bloque de consolidacion de evidencias y envio de correo en el controlador
+  delegate_to: localhost
+  run_once: true
+  become: false
   check_mode: false
-
-- name: Calcular metricas globales consolidadas
-  ansible.builtin.set_fact:
-    _metricas_globales:
-      total_hosts: "{{ _resumenes_hosts | length | int }}"
-      hosts_ok: "{{ _resumenes_hosts | selectattr('estado_host', 'in', ['OK', 'SIN_CAMBIOS', 'DRY_RUN_OK']) | list | length | int }}"
-      hosts_error: "{{ _resumenes_hosts | selectattr('estado_host', 'equalto', 'ERROR') | list | length | int }}"
-      hosts_inaccesibles: "{{ _resumenes_hosts | selectattr('estado_host', 'equalto', 'INACCESIBLE') | list | length | int }}"
-      total_bloqueadas_detectadas: "{{ _resumenes_hosts | map(attribute='cuentas_bloqueadas_detectadas') | map('int') | sum }}"
-      total_desbloqueadas_ok: "{{ _resumenes_hosts | map(attribute='cuentas_desbloqueadas_ok') | map('int') | sum }}"
-      total_desbloqueo_omitidas: "{{ _resumenes_hosts | map(attribute='cuentas_desbloqueo_omitidas') | map('int') | sum }}"
-      total_desbloqueo_error: "{{ _resumenes_hosts | map(attribute='cuentas_desbloqueo_error') | map('int') | sum }}"
-      total_expiradas_detectadas: "{{ _resumenes_hosts | map(attribute='cuentas_expiradas_detectadas') | map('int') | sum }}"
-      total_expiracion_ok: "{{ _resumenes_hosts | map(attribute='cuentas_expiracion_ok') | map('int') | sum }}"
-      total_expiracion_error: "{{ _resumenes_hosts | map(attribute='cuentas_expiracion_error') | map('int') | sum }}"
-    _dir_trabajo_local: "{{ dir_reportes_local }}/unlock_report_{{ ejecucion_id }}"
-  check_mode: false
-
-- name: Definir rutas de artefactos de reporte en el controlador
-  ansible.builtin.set_fact:
-    _ruta_reporte_html: "{{ _dir_trabajo_local }}/reporte_consolidado_{{ ejecucion_id }}.html"
-    _ruta_reporte_csv: "{{ _dir_trabajo_local }}/reporte_consolidado_{{ ejecucion_id }}.csv"
-    _ruta_evidencias_dir: "{{ _dir_trabajo_local }}/evidencias_raw"
-    _ruta_evidencias_zip: "{{ _dir_trabajo_local }}/evidencias_logs_{{ ejecucion_id }}.zip"
-    _hay_errores_globales: >-
-      {{
-        (_metricas_globales.hosts_error | int > 0)
-        or (_metricas_globales.hosts_inaccesibles | int > 0)
-        or (_metricas_globales.total_desbloqueo_error | int > 0)
-        or (_metricas_globales.total_expiracion_error | int > 0)
-      }}
-  check_mode: false
-
-- name: Generar reportes consolidados y enviar correo SMTP
   block:
-    - name: Crear directorios temporales de reporte en el controlador
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: directory
-        mode: "0700"
-      loop:
-        - "{{ _dir_trabajo_local }}"
-        - "{{ _ruta_evidencias_dir }}"
-      check_mode: false
+    - name: Consolidar resumenes de todos los hosts objetivo (incluyendo inalcanzables)
+      ansible.builtin.set_fact:
+        _resumenes_hosts: >-
+          {%- set ns = namespace(lista=[]) -%}
+          {%- for h in (unlock_play_target_hosts | default(ansible_play_hosts_all)) -%}
+            {%- if hostvars[h] is defined and hostvars[h].unlock_host_summary is defined -%}
+              {%- set _ = ns.lista.append(hostvars[h].unlock_host_summary) -%}
+            {%- else -%}
+              {%- set _ = ns.lista.append({
+                'host': h,
+                'hostname_real': h,
+                'os': 'N/A',
+                'distro': 'N/A',
+                'modo': modo_normalizado,
+                'estado_host': 'INACCESIBLE',
+                'rc': -1,
+                'mensaje': 'Host inalcanzable por SSH o fallo de conexion antes de ejecutar el rol.',
+                'cuentas_bloqueadas_detectadas': 0,
+                'cuentas_desbloqueadas_ok': 0,
+                'cuentas_desbloqueo_omitidas': 0,
+                'cuentas_desbloqueo_error': 0,
+                'cuentas_expiradas_detectadas': 0,
+                'cuentas_expiracion_ok': 0,
+                'cuentas_expiracion_error': 0,
+                'registros': [],
+                'raw_stdout': '',
+                'raw_stderr': 'Host inalcanzable (UNREACHABLE).',
+                'raw_unlock_log': '',
+                'raw_exp_log': ''
+              }) -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ ns.lista }}
 
-    - name: Renderizar reporte HTML consolidado
-      ansible.builtin.template:
-        src: reporte_consolidado.html.j2
-        dest: "{{ _ruta_reporte_html }}"
-        mode: "0600"
-      check_mode: false
+    - name: Calcular metricas globales consolidadas
+      ansible.builtin.set_fact:
+        _metricas_globales:
+          total_hosts: "{{ _resumenes_hosts | length | int }}"
+          hosts_ok: "{{ _resumenes_hosts | selectattr('estado_host', 'in', ['OK', 'SIN_CAMBIOS', 'DRY_RUN_OK']) | list | length | int }}"
+          hosts_error: "{{ _resumenes_hosts | selectattr('estado_host', 'equalto', 'ERROR') | list | length | int }}"
+          hosts_inaccesibles: "{{ _resumenes_hosts | selectattr('estado_host', 'equalto', 'INACCESIBLE') | list | length | int }}"
+          total_bloqueadas_detectadas: "{{ _resumenes_hosts | map(attribute='cuentas_bloqueadas_detectadas') | map('int') | sum }}"
+          total_desbloqueadas_ok: "{{ _resumenes_hosts | map(attribute='cuentas_desbloqueadas_ok') | map('int') | sum }}"
+          total_desbloqueo_omitidas: "{{ _resumenes_hosts | map(attribute='cuentas_desbloqueo_omitidas') | map('int') | sum }}"
+          total_desbloqueo_error: "{{ _resumenes_hosts | map(attribute='cuentas_desbloqueo_error') | map('int') | sum }}"
+          total_expiradas_detectadas: "{{ _resumenes_hosts | map(attribute='cuentas_expiradas_detectadas') | map('int') | sum }}"
+          total_expiracion_ok: "{{ _resumenes_hosts | map(attribute='cuentas_expiracion_ok') | map('int') | sum }}"
+          total_expiracion_error: "{{ _resumenes_hosts | map(attribute='cuentas_expiracion_error') | map('int') | sum }}"
+        _dir_trabajo_local: "{{ dir_reportes_local }}/unlock_report_{{ ejecucion_id }}"
 
-    - name: Renderizar reporte CSV consolidado
-      ansible.builtin.template:
-        src: reporte_consolidado.csv.j2
-        dest: "{{ _ruta_reporte_csv }}"
-        mode: "0600"
-      check_mode: false
+    - name: Definir rutas de artefactos de reporte en el controlador
+      ansible.builtin.set_fact:
+        _ruta_reporte_html: "{{ _dir_trabajo_local }}/reporte_consolidado_{{ ejecucion_id }}.html"
+        _ruta_reporte_csv: "{{ _dir_trabajo_local }}/reporte_consolidado_{{ ejecucion_id }}.csv"
+        _ruta_evidencias_dir: "{{ _dir_trabajo_local }}/evidencias_raw"
+        _ruta_evidencias_zip: "{{ _dir_trabajo_local }}/evidencias_logs_{{ ejecucion_id }}.zip"
+        _hay_errores_globales: >-
+          {{
+            (_metricas_globales.hosts_error | int > 0)
+            or (_metricas_globales.hosts_inaccesibles | int > 0)
+            or (_metricas_globales.total_desbloqueo_error | int > 0)
+            or (_metricas_globales.total_expiracion_error | int > 0)
+          }}
 
-    - name: Generar archivos de evidencia cruda por servidor para el archivo ZIP
-      when: adjuntar_zip_activo | bool
+    - name: Generar reportes consolidados y enviar correo SMTP
       block:
-        - name: Crear subdirectorios de evidencia por host
+        - name: Crear directorios temporales de reporte en el controlador
           ansible.builtin.file:
-            path: "{{ _ruta_evidencias_dir }}/{{ item.host | regex_replace('[^a-zA-Z0-9._-]', '_') }}"
+            path: "{{ item }}"
             state: directory
             mode: "0700"
-          loop: "{{ _resumenes_hosts }}"
-          loop_control:
-            label: "{{ item.host }}"
-          check_mode: false
+          loop:
+            - "{{ _dir_trabajo_local }}"
+            - "{{ _ruta_evidencias_dir }}"
 
-        - name: Guardar resumen individual por host en evidencias_raw
-          ansible.builtin.copy:
-            content: |
-              Host           : {{ item.host }} ({{ item.hostname_real }})
-              SO             : {{ item.os }} ({{ item.distro }})
-              Modo           : {{ item.modo }}
-              Estado         : {{ item.estado_host }}
-              Codigo Retorno : {{ item.rc }}
-              Mensaje        : {{ item.mensaje }}
-              Folio Helix    : {{ idhelix | default('N/A', true) }}
-              Ejecucion ID   : {{ ejecucion_id }}
-              Fecha          : {{ ejecucion_fecha }}
-            dest: "{{ _ruta_evidencias_dir }}/{{ item.host | regex_replace('[^a-zA-Z0-9._-]', '_') }}/resumen_host.txt"
+        - name: Renderizar reporte HTML consolidado
+          ansible.builtin.template:
+            src: reporte_consolidado.html.j2
+            dest: "{{ _ruta_reporte_html }}"
             mode: "0600"
-          loop: "{{ _resumenes_hosts }}"
-          loop_control:
-            label: "{{ item.host }}"
-          check_mode: false
 
-        - name: Guardar stdout crudo por host
-          ansible.builtin.copy:
-            content: "{{ item.raw_stdout }}"
-            dest: "{{ _ruta_evidencias_dir }}/{{ item.host | regex_replace('[^a-zA-Z0-9._-]', '_') }}/stdout.log"
+        - name: Renderizar reporte CSV consolidado
+          ansible.builtin.template:
+            src: reporte_consolidado.csv.j2
+            dest: "{{ _ruta_reporte_csv }}"
             mode: "0600"
-          loop: "{{ _resumenes_hosts }}"
-          loop_control:
-            label: "{{ item.host }}"
-          when: item.raw_stdout | default('') | length > 0
-          check_mode: false
 
-        - name: Guardar stderr crudo por host (si existe)
-          ansible.builtin.copy:
-            content: "{{ item.raw_stderr }}"
-            dest: "{{ _ruta_evidencias_dir }}/{{ item.host | regex_replace('[^a-zA-Z0-9._-]', '_') }}/stderr.log"
-            mode: "0600"
-          loop: "{{ _resumenes_hosts }}"
-          loop_control:
-            label: "{{ item.host }}"
-          when: item.raw_stderr | default('') | length > 0
-          check_mode: false
+        - name: Generar archivos de evidencia cruda por servidor para el archivo ZIP
+          when: adjuntar_zip_activo | bool
+          block:
+            - name: Crear subdirectorios de evidencia por host
+              ansible.builtin.file:
+                path: "{{ _ruta_evidencias_dir }}/{{ item.host | regex_replace('[^a-zA-Z0-9._-]', '_') }}"
+                state: directory
+                mode: "0700"
+              loop: "{{ _resumenes_hosts }}"
+              loop_control:
+                label: "{{ item.host }}"
 
-        - name: Guardar log original de cuentas desbloqueadas por host (si existe)
-          ansible.builtin.copy:
-            content: "{{ item.raw_unlock_log }}"
-            dest: "{{ _ruta_evidencias_dir }}/{{ item.host | regex_replace('[^a-zA-Z0-9._-]', '_') }}/cuentas_desbloqueadas.log"
-            mode: "0600"
-          loop: "{{ _resumenes_hosts }}"
-          loop_control:
-            label: "{{ item.host }}"
-          when: item.raw_unlock_log | default('') | length > 0
-          check_mode: false
+            - name: Guardar resumen individual por host en evidencias_raw
+              ansible.builtin.copy:
+                content: |
+                  Host           : {{ item.host }} ({{ item.hostname_real }})
+                  SO             : {{ item.os }} ({{ item.distro }})
+                  Modo           : {{ item.modo }}
+                  Estado         : {{ item.estado_host }}
+                  Codigo Retorno : {{ item.rc }}
+                  Mensaje        : {{ item.mensaje }}
+                  Folio Helix    : {{ idhelix | default('N/A', true) }}
+                  Ejecucion ID   : {{ ejecucion_id }}
+                  Fecha          : {{ ejecucion_fecha }}
+                dest: "{{ _ruta_evidencias_dir }}/{{ item.host | regex_replace('[^a-zA-Z0-9._-]', '_') }}/resumen_host.txt"
+                mode: "0600"
+              loop: "{{ _resumenes_hosts }}"
+              loop_control:
+                label: "{{ item.host }}"
 
-        - name: Guardar log original de cuentas sin expiracion por host (si existe)
-          ansible.builtin.copy:
-            content: "{{ item.raw_exp_log }}"
-            dest: "{{ _ruta_evidencias_dir }}/{{ item.host | regex_replace('[^a-zA-Z0-9._-]', '_') }}/cuentas_sin_expiracion.log"
-            mode: "0600"
-          loop: "{{ _resumenes_hosts }}"
-          loop_control:
-            label: "{{ item.host }}"
-          when: item.raw_exp_log | default('') | length > 0
-          check_mode: false
+            - name: Guardar stdout crudo por host
+              ansible.builtin.copy:
+                content: "{{ item.raw_stdout }}"
+                dest: "{{ _ruta_evidencias_dir }}/{{ item.host | regex_replace('[^a-zA-Z0-9._-]', '_') }}/stdout.log"
+                mode: "0600"
+              loop: "{{ _resumenes_hosts }}"
+              loop_control:
+                label: "{{ item.host }}"
+              when: item.raw_stdout | default('') | length > 0
 
-        - name: Comprimir evidencias crudas en archivo ZIP
-          community.general.archive:
-            path: "{{ _ruta_evidencias_dir }}"
-            dest: "{{ _ruta_evidencias_zip }}"
-            format: zip
-            mode: "0600"
-          check_mode: false
+            - name: Guardar stderr crudo por host (si existe)
+              ansible.builtin.copy:
+                content: "{{ item.raw_stderr }}"
+                dest: "{{ _ruta_evidencias_dir }}/{{ item.host | regex_replace('[^a-zA-Z0-9._-]', '_') }}/stderr.log"
+                mode: "0600"
+              loop: "{{ _resumenes_hosts }}"
+              loop_control:
+                label: "{{ item.host }}"
+              when: item.raw_stderr | default('') | length > 0
 
-    - name: Construir lista de archivos adjuntos y asunto del correo
-      ansible.builtin.set_fact:
-        _adjuntos_correo: >-
-          {{
-            [_ruta_reporte_csv]
-            + ([_ruta_evidencias_zip] if (adjuntar_zip_activo | bool) else [])
-          }}
-        _asunto_correo: >-
-          [LINUX_UNIX Accounts][{{ 'DRY-RUN' if modo_normalizado == 'dry_run' else 'EJECUCION' }}][{{ 'CON ERRORES' if (_hay_errores_globales | bool) else 'OK' }}]
-          {{ (idhelix ~ ' - ') if (idhelix | default('') | length > 0) else '' }}Reporte Desbloqueo/Expiracion ({{ _metricas_globales.total_hosts }} hosts)
-      check_mode: false
+            - name: Guardar log original de cuentas desbloqueadas por host (si existe)
+              ansible.builtin.copy:
+                content: "{{ item.raw_unlock_log }}"
+                dest: "{{ _ruta_evidencias_dir }}/{{ item.host | regex_replace('[^a-zA-Z0-9._-]', '_') }}/cuentas_desbloqueadas.log"
+                mode: "0600"
+              loop: "{{ _resumenes_hosts }}"
+              loop_control:
+                label: "{{ item.host }}"
+              when: item.raw_unlock_log | default('') | length > 0
 
-    - name: Mostrar resumen ejecutivo en la salida del Job de AWX/AAP
-      ansible.builtin.debug:
-        msg:
-          - "=================================================================="
-          - "RESUMEN CONSOLIDADO - DESBLOQUEO DE CUENTAS LINUX_UNIX"
-          - "=================================================================="
-          - "Folio Helix            : {{ idhelix | default('N/A', true) }}"
-          - "Ejecucion ID           : {{ ejecucion_id }}"
-          - "Modo / Alcance         : {{ modo_normalizado }} / {{ alcance_normalizado }} (> {{ dias_normalizados }} dias)"
-          - "Total hosts objetivo   : {{ _metricas_globales.total_hosts }}"
-          - "Hosts OK / Sin cambios : {{ _metricas_globales.hosts_ok }}"
-          - "Hosts con ERROR        : {{ _metricas_globales.hosts_error }}"
-          - "Hosts INACCESIBLES     : {{ _metricas_globales.hosts_inaccesibles }}"
-          - "Bloqueadas detectadas  : {{ _metricas_globales.total_bloqueadas_detectadas }} (OK={{ _metricas_globales.total_desbloqueadas_ok }}, Omitidas={{ _metricas_globales.total_desbloqueo_omitidas }}, Error={{ _metricas_globales.total_desbloqueo_error }})"
-          - "Expiradas detectadas   : {{ _metricas_globales.total_expiradas_detectadas }} (OK={{ _metricas_globales.total_expiracion_ok }}, Error={{ _metricas_globales.total_expiracion_error }})"
-          - "Reporte HTML generado  : {{ _ruta_reporte_html }}"
-          - "Reporte CSV generado   : {{ _ruta_reporte_csv }}"
-          - "Adjunto ZIP generado   : {{ _ruta_evidencias_zip if (adjuntar_zip_activo | bool) else 'Deshabilitado' }}"
-          - "=================================================================="
+            - name: Guardar log original de cuentas sin expiracion por host (si existe)
+              ansible.builtin.copy:
+                content: "{{ item.raw_exp_log }}"
+                dest: "{{ _ruta_evidencias_dir }}/{{ item.host | regex_replace('[^a-zA-Z0-9._-]', '_') }}/cuentas_sin_expiracion.log"
+                mode: "0600"
+              loop: "{{ _resumenes_hosts }}"
+              loop_control:
+                label: "{{ item.host }}"
+              when: item.raw_exp_log | default('') | length > 0
 
-    - name: Enviar correo consolidado via SMTP Relay (puerto {{ smtp_port }} sin autenticacion)
-      community.general.mail:
-        host: "{{ smtp_host }}"
-        port: "{{ smtp_port | int }}"
-        secure: "{{ smtp_secure }}"
-        timeout: "{{ smtp_timeout | int }}"
-        from: "{{ smtp_from }}"
-        to: "{{ destinatarios_normalizados_lista }}"
-        cc: "{{ cc_normalizados_lista if (cc_normalizados_lista | length > 0) else omit }}"
-        subject: "{{ _asunto_correo }}"
-        subtype: html
-        charset: utf-8
-        body: "{{ lookup('file', _ruta_reporte_html) }}"
-        attach: "{{ _adjuntos_correo }}"
+            - name: Comprimir evidencias crudas en archivo ZIP
+              community.general.archive:
+                path: "{{ _ruta_evidencias_dir }}"
+                dest: "{{ _ruta_evidencias_zip }}"
+                format: zip
+                mode: "0600"
+
+        - name: Construir lista de archivos adjuntos y asunto del correo
+          ansible.builtin.set_fact:
+            _adjuntos_correo: >-
+              {{
+                [_ruta_reporte_csv]
+                + ([_ruta_evidencias_zip] if (adjuntar_zip_activo | bool) else [])
+              }}
+            _asunto_correo: >-
+              [LINUX_UNIX Accounts][{{ 'DRY-RUN' if modo_normalizado == 'dry_run' else 'EJECUCION' }}][{{ 'CON ERRORES' if (_hay_errores_globales | bool) else 'OK' }}]
+              {{ (idhelix ~ ' - ') if (idhelix | default('') | length > 0) else '' }}Reporte Desbloqueo/Expiracion ({{ _metricas_globales.total_hosts }} hosts)
+
+        - name: Mostrar resumen ejecutivo en la salida del Job de AWX/AAP
+          ansible.builtin.debug:
+            msg:
+              - "=================================================================="
+              - "RESUMEN CONSOLIDADO - DESBLOQUEO DE CUENTAS LINUX_UNIX"
+              - "=================================================================="
+              - "Folio Helix            : {{ idhelix | default('N/A', true) }}"
+              - "Ejecucion ID           : {{ ejecucion_id }}"
+              - "Modo / Alcance         : {{ modo_normalizado }} / {{ alcance_normalizado }} (> {{ dias_normalizados }} dias)"
+              - "Total hosts objetivo   : {{ _metricas_globales.total_hosts }}"
+              - "Hosts OK / Sin cambios : {{ _metricas_globales.hosts_ok }}"
+              - "Hosts con ERROR        : {{ _metricas_globales.hosts_error }}"
+              - "Hosts INACCESIBLES     : {{ _metricas_globales.hosts_inaccesibles }}"
+              - "Bloqueadas detectadas  : {{ _metricas_globales.total_bloqueadas_detectadas }} (OK={{ _metricas_globales.total_desbloqueadas_ok }}, Omitidas={{ _metricas_globales.total_desbloqueo_omitidas }}, Error={{ _metricas_globales.total_desbloqueo_error }})"
+              - "Expiradas detectadas   : {{ _metricas_globales.total_expiradas_detectadas }} (OK={{ _metricas_globales.total_expiracion_ok }}, Error={{ _metricas_globales.total_expiracion_error }})"
+              - "Reporte HTML generado  : {{ _ruta_reporte_html }}"
+              - "Reporte CSV generado   : {{ _ruta_reporte_csv }}"
+              - "Adjunto ZIP generado   : {{ _ruta_evidencias_zip if (adjuntar_zip_activo | bool) else 'Deshabilitado' }}"
+              - "=================================================================="
+
+        - name: Enviar correo consolidado via SMTP Relay (puerto {{ smtp_port }} sin autenticacion)
+          community.general.mail:
+            host: "{{ smtp_host }}"
+            port: "{{ smtp_port | int }}"
+            secure: "{{ smtp_secure }}"
+            timeout: "{{ smtp_timeout | int }}"
+            from: "{{ smtp_from }}"
+            to: "{{ destinatarios_normalizados_lista }}"
+            cc: "{{ cc_normalizados_lista if (cc_normalizados_lista | length > 0) else omit }}"
+            subject: "{{ _asunto_correo }}"
+            subtype: html
+            charset: utf-8
+            body: "{{ lookup('file', _ruta_reporte_html) }}"
+            attach: "{{ _adjuntos_correo }}"
+          when:
+            - enviar_correo | bool
+            - destinatarios_normalizados_lista | length > 0
+
+      always:
+        - name: Limpiar directorio temporal de reportes en el controlador/EE
+          ansible.builtin.file:
+            path: "{{ _dir_trabajo_local }}"
+            state: absent
+          when: not (conservar_reportes_locales | bool)
+          ignore_errors: true
+
+    - name: Finalizar Job con error si hubo hosts inalcanzables o errores (tras enviar reporte)
+      ansible.builtin.fail:
+        msg: >-
+          La ejecucion finalizo con incidencias (Hosts con error: {{ _metricas_globales.hosts_error }},
+          Hosts inaccesibles: {{ _metricas_globales.hosts_inaccesibles }},
+          Errores desbloqueo: {{ _metricas_globales.total_desbloqueo_error }},
+          Errores expiracion: {{ _metricas_globales.total_expiracion_error }}).
+          Revise el reporte consolidado enviado por correo.
       when:
-        - enviar_correo | bool
-        - destinatarios_normalizados_lista | length > 0
-      check_mode: false
-
-  always:
-    - name: Limpiar directorio temporal de reportes en el controlador/EE
-      ansible.builtin.file:
-        path: "{{ _dir_trabajo_local }}"
-        state: absent
-      when: not (conservar_reportes_locales | bool)
-      ignore_errors: true
-      check_mode: false
-
-- name: Finalizar Job con error si hubo hosts inalcanzables o errores (tras enviar reporte)
-  ansible.builtin.fail:
-    msg: >-
-      La ejecucion finalizo con incidencias (Hosts con error: {{ _metricas_globales.hosts_error }},
-      Hosts inaccesibles: {{ _metricas_globales.hosts_inaccesibles }},
-      Errores desbloqueo: {{ _metricas_globales.total_desbloqueo_error }},
-      Errores expiracion: {{ _metricas_globales.total_expiracion_error }}).
-      Revise el reporte consolidado enviado por correo.
-  when:
-    - fallar_job_si_hay_errores | bool
-    - _hay_errores_globales | bool
+        - fallar_job_si_hay_errores | bool
+        - _hay_errores_globales | bool

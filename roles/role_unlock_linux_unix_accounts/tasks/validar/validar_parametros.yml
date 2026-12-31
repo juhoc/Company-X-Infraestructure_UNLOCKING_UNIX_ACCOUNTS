@@ -1,113 +1,119 @@
 ---
 # ==============================================================================
-# Validacion previa de parametros de encuesta (se ejecuta una vez en localhost)
+# Validacion previa de parametros de encuesta (run_once en localhost/EE)
+# Compatible con --limit de AWX / AAP y con become global del Job Template
 # ==============================================================================
 
-- name: Normalizar parametros de entrada y calcular metadatos de ejecucion
-  ansible.builtin.set_fact:
-    idhelix: "{{ ticket | default('') | string | trim | upper }}"
-    modo_normalizado: "{{ 'dry_run' if ansible_check_mode else (modo_ejecucion | default('dry_run') | string | trim | lower) }}"
-    alcance_normalizado: "{{ alcance_tarea | default('ambos') | string | trim | lower }}"
-    dias_normalizados: "{{ dias_expiracion | default(8) | string | trim }}"
-    usuarios_normalizados_lista: >-
-      {{
-        (usuarios_especificos | default('') | string)
-        | regex_replace('[,\r\n]+', ' ')
-        | trim
-        | split()
-        | reject('equalto', '')
-        | unique
-        | list
-      }}
-    destinatarios_normalizados_lista: >-
-      {{
-        ((correo_destinatarios | default('') | string | trim)
-          if (correo_destinatarios | default('') | string | trim | length > 0)
-          else (smtp_default_to | default('') | string | trim))
-        | regex_replace('[;\r\n]+', ',')
-        | split(',')
-        | map('trim')
-        | reject('equalto', '')
-        | unique
-        | list
-      }}
-    cc_normalizados_lista: >-
-      {{
-        (smtp_cc | default('') | string | trim)
-        | regex_replace('[;\r\n]+', ',')
-        | split(',')
-        | map('trim')
-        | reject('equalto', '')
-        | unique
-        | list
-      }}
-    adjuntar_zip_activo: >-
-      {{
-        (adjuntar_logs_zip | default('si') | string | trim | lower)
-        in ['si', 'sí', 'yes', 'true', '1']
-      }}
-    ejecucion_fecha: "{{ lookup('pipe', 'date \"+%Y-%m-%d %H:%M:%S %Z\"') }}"
-    ejecucion_timestamp: "{{ lookup('pipe', 'date +%Y%m%d%H%M%S') }}"
-    ejecucion_job_id: "{{ awx_job_id | default(tower_job_id | default('manual')) | string }}"
+- name: Bloque de validacion de parametros en el controlador
+  delegate_to: localhost
+  run_once: true
+  become: false
   check_mode: false
+  block:
+    - name: Normalizar parametros de entrada y calcular metadatos de ejecucion
+      ansible.builtin.set_fact:
+        unlock_play_target_hosts: "{{ ansible_play_hosts_all }}"
+        idhelix: "{{ (ticket | default(idcrqinc | default(''), true)) | string | trim | upper }}"
+        modo_normalizado: "{{ 'dry_run' if ansible_check_mode else (modo_ejecucion | default('dry_run') | string | trim | lower) }}"
+        alcance_normalizado: "{{ alcance_tarea | default('ambos') | string | trim | lower }}"
+        dias_normalizados: "{{ dias_expiracion | default(8) | string | trim }}"
+        usuarios_normalizados_lista: >-
+          {%- if usuarios_especificos is sequence and usuarios_especificos is not string -%}
+            {{ usuarios_especificos | map('string') | map('trim') | reject('equalto', '') | unique | list }}
+          {%- else -%}
+            {{
+              (usuarios_especificos | default('') | string)
+              | regex_replace('[,\r\n]+', ' ')
+              | trim
+              | split()
+              | reject('equalto', '')
+              | unique
+              | list
+            }}
+          {%- endif -%}
+        destinatarios_normalizados_lista: >-
+          {%- set raw_to = correo_destinatarios if (correo_destinatarios is sequence and correo_destinatarios is not string and (correo_destinatarios | length > 0)) else (correo_destinatarios | default('') | string | trim) -%}
+          {%- if raw_to is sequence and raw_to is not string -%}
+            {{ raw_to | map('string') | map('trim') | reject('equalto', '') | unique | list }}
+          {%- elif raw_to | length > 0 -%}
+            {{ raw_to | regex_replace('[;\r\n]+', ',') | split(',') | map('trim') | reject('equalto', '') | unique | list }}
+          {%- elif smtp_default_to is sequence and smtp_default_to is not string -%}
+            {{ smtp_default_to | map('string') | map('trim') | reject('equalto', '') | unique | list }}
+          {%- else -%}
+            {{ (smtp_default_to | default('') | string | trim) | regex_replace('[;\r\n]+', ',') | split(',') | map('trim') | reject('equalto', '') | unique | list }}
+          {%- endif -%}
+        cc_normalizados_lista: >-
+          {%- if smtp_cc is sequence and smtp_cc is not string -%}
+            {{ smtp_cc | map('string') | map('trim') | reject('equalto', '') | unique | list }}
+          {%- else -%}
+            {{ (smtp_cc | default('') | string | trim) | regex_replace('[;\r\n]+', ',') | split(',') | map('trim') | reject('equalto', '') | unique | list }}
+          {%- endif -%}
+        adjuntar_zip_activo: >-
+          {{
+            (adjuntar_logs_zip | default('si') | string | trim | lower)
+            in ['si', 'sí', 'yes', 'true', '1']
+          }}
+        ejecucion_fecha: "{{ lookup('pipe', 'date \"+%Y-%m-%d %H:%M:%S %Z\"') }}"
+        ejecucion_timestamp: "{{ lookup('pipe', 'date +%Y%m%d%H%M%S') }}"
+        ejecucion_job_id: "{{ awx_job_id | default(tower_job_id | default('manual')) | string }}"
 
-- name: Construir identificador unico de ejecucion
-  ansible.builtin.set_fact:
-    ejecucion_id: "job{{ ejecucion_job_id }}_{{ ejecucion_timestamp }}"
-  check_mode: false
+    - name: Construir identificador unico de ejecucion
+      ansible.builtin.set_fact:
+        ejecucion_id: "job{{ ejecucion_job_id }}_{{ ejecucion_timestamp }}"
 
-- name: Validar formato de folio Helix (CRQ, INC o REQ + 12 digitos)
-  ansible.builtin.assert:
-    that:
-      - idhelix | regex_search('^(CRQ|INC|REQ)[0-9]{12}$') is not none
-    fail_msg: >-
-      El folio Helix '{{ idhelix }}' no cumple con el formato requerido:
-      CRQ, INC o REQ seguido de exactamente 12 digitos (ej. CRQ000000012345).
-    success_msg: "Folio Helix valido: {{ idhelix }}"
-  when: validar_folio_helix | bool
+    - name: Validar formato de folio Helix (CRQ, INC o REQ + 12 digitos)
+      ansible.builtin.assert:
+        that:
+          - idhelix | regex_search('^(CRQ|INC|REQ)[0-9]{12}$') is not none
+        fail_msg: >-
+          El folio Helix '{{ idhelix }}' no cumple con el formato requerido:
+          CRQ, INC o REQ seguido de exactamente 12 digitos (ej. CRQ000000012345).
+        success_msg: "Folio Helix valido: {{ idhelix }}"
+      when: validar_folio_helix | bool
 
-- name: Validar modo de ejecucion y alcance de tarea
-  ansible.builtin.assert:
-    that:
-      - modo_normalizado in unlock_modos_validos
-      - alcance_normalizado in unlock_alcances_validos
-      - dias_normalizados | regex_search('^[0-9]+$') is not none
-    fail_msg: >-
-      Parametros invalidos: modo_ejecucion='{{ modo_normalizado }}' (validos: {{ unlock_modos_validos }}),
-      alcance_tarea='{{ alcance_normalizado }}' (validos: {{ unlock_alcances_validos }}),
-      dias_expiracion='{{ dias_normalizados }}' (debe ser entero >= 0).
-    success_msg: >-
-      Parametros validados correctamente: modo={{ modo_normalizado }},
-      alcance={{ alcance_normalizado }}, dias={{ dias_normalizados }}.
+    - name: Validar modo de ejecucion y alcance de tarea
+      ansible.builtin.assert:
+        that:
+          - modo_normalizado in unlock_modos_validos
+          - alcance_normalizado in unlock_alcances_validos
+          - dias_normalizados | regex_search('^[0-9]+$') is not none
+        fail_msg: >-
+          Parametros invalidos: modo_ejecucion='{{ modo_normalizado }}' (validos: {{ unlock_modos_validos }}),
+          alcance_tarea='{{ alcance_normalizado }}' (validos: {{ unlock_alcances_validos }}),
+          dias_expiracion='{{ dias_normalizados }}' (debe ser entero >= 0).
+        success_msg: >-
+          Parametros validados correctamente: modo={{ modo_normalizado }},
+          alcance={{ alcance_normalizado }}, dias={{ dias_normalizados }}.
 
-- name: Validar sintaxis segura de usuarios especificos (prevencion de inyeccion)
-  ansible.builtin.assert:
-    that:
-      - item | regex_search('^[a-zA-Z0-9._-]+$') is not none
-    fail_msg: "Nombre de usuario invalido o con caracteres no permitidos: '{{ item }}'"
-    success_msg: "Usuario valido: {{ item }}"
-  loop: "{{ usuarios_normalizados_lista }}"
-  when: usuarios_normalizados_lista | length > 0
+    - name: Validar sintaxis segura de usuarios especificos (prevencion de inyeccion)
+      ansible.builtin.assert:
+        that:
+          - item | regex_search('^[a-zA-Z0-9._-]+$') is not none
+        fail_msg: "Nombre de usuario invalido o con caracteres no permitidos: '{{ item }}'"
+        success_msg: "Usuario valido: {{ item }}"
+      loop: "{{ usuarios_normalizados_lista }}"
+      when: usuarios_normalizados_lista | length > 0
 
-- name: Validar direcciones de correo destinatarias cuando el envio esta habilitado
-  ansible.builtin.assert:
-    that:
-      - destinatarios_normalizados_lista | length > 0
-      - destinatarios_normalizados_lista | select('match', '^[^@\s]+@[^@\s]+\.[^@\s]+$') | list | length == destinatarios_normalizados_lista | length
-    fail_msg: >-
-      Debe indicar al menos una direccion de correo valida en 'correo_destinatarios'
-      (o configurar 'smtp_default_to'). Valor recibido: '{{ destinatarios_normalizados_lista }}'.
-    success_msg: "Destinatarios validos: {{ destinatarios_normalizados_lista | join(', ') }}"
-  when: enviar_correo | bool
+    - name: Validar direcciones de correo destinatarias cuando el envio esta habilitado
+      ansible.builtin.assert:
+        that:
+          - destinatarios_normalizados_lista | length > 0
+          - destinatarios_normalizados_lista | select('match', '^[^@\s]+@[^@\s]+\.[^@\s]+$') | list | length == destinatarios_normalizados_lista | length
+        fail_msg: >-
+          Debe indicar al menos una direccion de correo valida en 'correo_destinatarios'
+          (o configurar 'smtp_default_to'). Valor recibido: '{{ destinatarios_normalizados_lista }}'.
+        success_msg: "Destinatarios validos: {{ destinatarios_normalizados_lista | join(', ') }}"
+      when: enviar_correo | bool
 
-- name: Mostrar resumen de configuracion de la ejecucion
-  ansible.builtin.debug:
-    msg:
-      - "Ejecucion ID      : {{ ejecucion_id }}"
-      - "Folio Helix       : {{ idhelix | default('N/A', true) }}"
-      - "Modo efectivo     : {{ modo_normalizado }}{{ ' (forzado por check_mode)' if ansible_check_mode else '' }}"
-      - "Alcance           : {{ alcance_normalizado }}"
-      - "Umbral expiracion : > {{ dias_normalizados }} dias"
-      - "Usuarios objetivo : {{ usuarios_normalizados_lista | join(', ') if (usuarios_normalizados_lista | length > 0) else 'TODAS las cuentas no-sistema' }}"
-      - "Enviar correo     : {{ enviar_correo | bool }} ({{ destinatarios_normalizados_lista | join(', ') if (destinatarios_normalizados_lista | length > 0) else 'sin destinatarios' }})"
-      - "Adjuntar logs ZIP : {{ adjuntar_zip_activo | bool }}"
+    - name: Mostrar resumen de configuracion de la ejecucion
+      ansible.builtin.debug:
+        msg:
+          - "Ejecucion ID      : {{ ejecucion_id }}"
+          - "Folio Helix       : {{ idhelix | default('N/A', true) }}"
+          - "Hosts objetivo    : {{ unlock_play_target_hosts | join(', ') }}"
+          - "Modo efectivo     : {{ modo_normalizado }}{{ ' (forzado por check_mode)' if ansible_check_mode else '' }}"
+          - "Alcance           : {{ alcance_normalizado }}"
+          - "Umbral expiracion : > {{ dias_normalizados }} dias"
+          - "Usuarios objetivo : {{ usuarios_normalizados_lista | join(', ') if (usuarios_normalizados_lista | length > 0) else 'TODAS las cuentas no-sistema' }}"
+          - "Enviar correo     : {{ enviar_correo | bool }} (Para: {{ destinatarios_normalizados_lista | join(', ') if (destinatarios_normalizados_lista | length > 0) else 'sin destinatarios' }} | CC: {{ cc_normalizados_lista | join(', ') if (cc_normalizados_lista | length > 0) else 'ninguno' }})"
+          - "Adjuntar logs ZIP : {{ adjuntar_zip_activo | bool }}"

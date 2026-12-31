@@ -1,7 +1,13 @@
 ---
 # ==============================================================================
-# Orquestador por host remoto del rol role_unlock_LINUX_UNIX_accounts
+# Orquestador del rol role_unlock_linux_unix_accounts (compatible con --limit)
 # ==============================================================================
 
-- name: Ejecutar flujo completo de auditoria/desbloqueo y recoleccion en nodo remoto
+- name: Paso 1 - Validar parametros de encuesta y preparar metadatos (en controlador)
+  ansible.builtin.include_tasks: validar/validar_parametros.yml
+
+- name: Paso 2 - Ejecutar auditoria/desbloqueo y recoleccion en cada nodo remoto
   ansible.builtin.include_tasks: gestionar/ejecutar_script.yml
+
+- name: Paso 3 - Consolidar resultados (HTML, CSV, ZIP) y enviar correo SMTP (en controlador)
+  ansible.builtin.include_tasks: reportar/generar_y_enviar_reporte.yml

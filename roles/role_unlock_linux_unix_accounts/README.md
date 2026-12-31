@@ -4,7 +4,7 @@
 
 ## **Introducción**
 
-El proyecto **Unlocking LINUX_UNIX Accounts** automatiza en **AWX / Red Hat Ansible Automation Platform (AAP)** la ejecución controlada del script validado del cliente (`Desbloqueo_Cuentas.sh`, conservado **100% intacto byte a byte** en `roles/role_unlock_LINUX_UNIX_accounts/files/Desbloqueo_Cuentas.sh`) para:
+El proyecto **Unlocking LINUX_UNIX Accounts** automatiza en **AWX / Red Hat Ansible Automation Platform (AAP)** la ejecución controlada del script validado del cliente (`Desbloqueo_Cuentas.sh`, conservado **100% intacto byte a byte** en `roles/role_unlock_linux_unix_accounts/files/Desbloqueo_Cuentas.sh`) para:
 
 | Fase | Descripción |
 | :--- | :--- |

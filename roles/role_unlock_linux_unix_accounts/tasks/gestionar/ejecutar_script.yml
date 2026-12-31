@@ -5,12 +5,12 @@
 
 - name: Inicializar variables de ejecucion por host
   ansible.builtin.set_fact:
-    _exec_id: "{{ hostvars['localhost']['ejecucion_id'] }}"
-    _exec_fecha: "{{ hostvars['localhost']['ejecucion_fecha'] }}"
-    _modo: "{{ hostvars['localhost']['modo_normalizado'] }}"
-    _alcance: "{{ hostvars['localhost']['alcance_normalizado'] }}"
-    _dias: "{{ hostvars['localhost']['dias_normalizados'] }}"
-    _usuarios: "{{ hostvars['localhost']['usuarios_normalizados_lista'] }}"
+    _exec_id: "{{ ejecucion_id }}"
+    _exec_fecha: "{{ ejecucion_fecha }}"
+    _modo: "{{ modo_normalizado }}"
+    _alcance: "{{ alcance_normalizado }}"
+    _dias: "{{ dias_normalizados }}"
+    _usuarios: "{{ usuarios_normalizados_lista }}"
     _host_slug: "{{ inventory_hostname | regex_replace('[^a-zA-Z0-9._-]', '_') }}"
   check_mode: false
 
@@ -27,9 +27,10 @@
       - "!all"
       - "min"
   register: _setup_res
+  ignore_errors: true
   check_mode: false
 
-- name: Registrar host como INACCESIBLE si fallo la conexion inicial
+- name: Registrar host como INACCESIBLE o ERROR si fallo la conexion inicial
   ansible.builtin.set_fact:
     unlock_host_summary:
       host: "{{ inventory_hostname }}"
@@ -37,7 +38,7 @@
       os: "N/A"
       distro: "N/A"
       modo: "{{ _modo }}"
-      estado_host: "INACCESIBLE"
+      estado_host: "{{ 'INACCESIBLE' if (_setup_res.unreachable | default(false)) else 'ERROR' }}"
       rc: -1
       mensaje: "{{ _setup_res.msg | default('Host inalcanzable por SSH o fallo de conexion.') }}"
       cuentas_bloqueadas_detectadas: 0
@@ -49,14 +50,14 @@
       cuentas_expiracion_error: 0
       registros: []
       raw_stdout: ""
-      raw_stderr: "{{ _setup_res.msg | default('Host inalcanzable (UNREACHABLE).') }}"
+      raw_stderr: "{{ _setup_res.msg | default('Host inalcanzable o error de conexion inicial.') }}"
       raw_unlock_log: ""
       raw_exp_log: ""
-  when: _setup_res.unreachable | default(false)
+  when: (_setup_res.unreachable | default(false)) or (_setup_res.failed | default(false))
   check_mode: false
 
 - name: Bloque principal de ejecucion remota y limpieza garantizada
-  when: not (_setup_res.unreachable | default(false))
+  when: not (_setup_res.unreachable | default(false)) and not (_setup_res.failed | default(false))
   block:
     - name: Verificar que el sistema operativo remoto este soportado (Linux, SunOS, AIX)
       ansible.builtin.assert:

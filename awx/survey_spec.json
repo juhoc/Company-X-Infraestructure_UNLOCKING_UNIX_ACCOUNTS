@@ -7,7 +7,7 @@
       "question_description": "Formato requerido: CRQ, INC o REQ seguido de 12 digitos (Ejemplo: CRQ000000012345).",
       "required": true,
       "type": "text",
-      "variable": "idcrqinc",
+      "variable": "ticket",
       "min": 15,
       "max": 15,
       "default": "",

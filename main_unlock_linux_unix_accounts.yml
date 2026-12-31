@@ -1,43 +1,15 @@
 ---
 # ==============================================================================
 # Playbook Maestro - Desbloqueo y Retiro de Expiracion de Cuentas LINUX_UNIX
-# Compatible con AWX / Red Hat Ansible Automation Platform (AAP)
+# Compatible con AWX / Red Hat Ansible Automation Platform (AAP) y uso de --limit
 # Sistemas soportados: Linux, Solaris (SunOS) y AIX
 # ==============================================================================
 
-- name: Play 1 - Validacion de parametros de encuesta y preparacion de ejecucion
-  hosts: localhost
-  connection: local
-  gather_facts: false
-  tasks:
-    - name: Validar parametros de entrada y preparar metadatos de ejecucion
-      ansible.builtin.include_role:
-        name: role_unlock_linux_unix_accounts
-        tasks_from: validar/validar_parametros.yml
-
-- name: Play 2 - Auditoria, desbloqueo y retiro de expiracion en nodos LINUX_UNIX
+- name: Playbook Maestro - Desbloqueo y Retiro de Expiracion de Cuentas LINUX_UNIX
   hosts: all
   gather_facts: false
   ignore_unreachable: true
   tasks:
-    - name: Registrar universo de hosts objetivo para el reporte consolidado
-      ansible.builtin.set_fact:
-        unlock_play_target_hosts: "{{ ansible_play_hosts_all }}"
-      delegate_to: localhost
-      delegate_facts: true
-      run_once: true
-
-    - name: Ejecutar rol de desbloqueo y recoleccion de evidencias por host
+    - name: Ejecutar rol de validacion, desbloqueo y reporte consolidado
       ansible.builtin.include_role:
         name: role_unlock_linux_unix_accounts
-        tasks_from: main.yml
-
-- name: Play 3 - Generacion de reporte consolidado y envio por correo
-  hosts: localhost
-  connection: local
-  gather_facts: false
-  tasks:
-    - name: Consolidar resultados (HTML, CSV, ZIP) y enviar notificacion SMTP
-      ansible.builtin.include_role:
-        name: role_unlock_linux_unix_accounts
-        tasks_from: reportar/generar_y_enviar_reporte.yml
